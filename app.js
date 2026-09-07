@@ -26,6 +26,13 @@ const SystemConfig = require('./models/SystemConfig');
 const Contactos = require('./models/Contactos');
 const DocumentoOficial = require('./models/DocumentoOficial');
 const trabajoSocialDomain = require('./src/domains/trabajo-social');
+const authDomain = require('./src/domains/auth');
+const usuariosDomain = require('./src/domains/usuarios');
+const programasDomain = require('./src/domains/programas');
+const facultadesDomain = require('./src/domains/facultades');
+const lineasDomain = require('./src/domains/lineas');
+const adminDomain = require('./src/domains/admin');
+const laboresDomain = require('./src/domains/labores');
 
 const app = express();
 
@@ -65,21 +72,21 @@ app.use(
   })
 );
 
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/system-config', require('./routes/systemConfig'));
-app.use('/api/facultades', require('./routes/facultades'));
-app.use('/api/lineas', require('./routes/lineaDeAccion'));
-app.use('/api/programas', require('./routes/programas'));
+app.use('/api/auth', authDomain);
+app.use('/api/facultades', facultadesDomain);
+app.use('/api/lineas', lineasDomain);
+app.use('/api/programas', programasDomain);
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/docentes', require('./routes/docentes'));
-app.use('/api/usuarios', require('./routes/usuarios'));
+app.use('/api/usuarios', usuariosDomain);
 app.use('/api/certificados-final', require('./routes/certificadosFinalMiembros'));
-app.use('/api/admin', require('./routes/impersonate'));
+app.use('/api/admin', adminDomain);
 app.use('/api/cartas-aceptacion', require('./routes/cartasAceptacion'));
 app.use('/api/cartas-termino', require('./routes/cartasTermino'));
 app.use('/api/cronograma', require('./routes/cronograma'));
 app.use('/api/integrantes', require('./routes/integrantesGrupo'));
-app.use('/api/labores', require('./routes/laboresSociales'));
+//app.use('/api/labores', require('./routes/laboresSociales'));
+app.use('/api/labores', laboresDomain);
 app.use('/api/estudiantes', require('./routes/estudiantes'));
 app.use('/api/trabajo-social', trabajoSocialDomain);
 app.use('/api/trabajo-social', require('./routes/trabajoSocialSeleccionadoRoutes'));

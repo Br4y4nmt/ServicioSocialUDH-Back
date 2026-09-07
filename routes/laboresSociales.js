@@ -6,26 +6,6 @@ const authMiddleware = require('../middlewares/authMiddleware');
 const verificarRol = require('../middlewares/verificarRol');
 
 
-router.post('/',
-  authMiddleware,
-  verificarRol('gestor-udh', 'programa-academico'),
-  async (req, res) => {
-  try {
-    const { nombre_labores, linea_id } = req.body;
-
-    const nuevaLabor = await LaboresSociales.create({
-      nombre_labores,
-      linea_accion_id: linea_id
-    });
-
-    res.status(201).json(nuevaLabor);
-  } catch (error) {
-    console.error('Error al crear la labor social:', error);
-    res.status(500).json({ message: 'Error al crear la labor social', error });
-  }
-});
-
-
 router.get('/',
   authMiddleware,
   verificarRol('gestor-udh', 'docente supervisor', 'alumno', 'programa-academico'),
