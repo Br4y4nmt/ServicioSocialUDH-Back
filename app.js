@@ -33,6 +33,18 @@ const facultadesDomain = require('./src/domains/facultades');
 const lineasDomain = require('./src/domains/lineas');
 const adminDomain = require('./src/domains/admin');
 const laboresDomain = require('./src/domains/labores');
+const docentesDomain = require('./src/domains/docentes');
+const dashboardDomain = require('./src/domains/dashboard');
+const contactosDomain = require('./src/domains/contactos');
+const documentosOficialesDomain = require('./src/domains/documentos-oficiales');
+const cronogramaDomain = require('./src/domains/cronograma');
+const estudiantesDomain = require('./src/domains/estudiantes');
+const integrantesDomain = require('./src/domains/integrantes');
+const cartasAceptacionDomain = require('./src/domains/cartas-aceptacion');
+const cartasTerminoDomain = require('./src/domains/cartas-termino');
+const certificadosFinalesDomain = require('./src/domains/certificados-finales');
+const planDomain = require('./src/domains/plan');
+const informesFinalesDomain = require('./src/domains/informes-finales');
 
 const app = express();
 
@@ -76,22 +88,22 @@ app.use('/api/auth', authDomain);
 app.use('/api/facultades', facultadesDomain);
 app.use('/api/lineas', lineasDomain);
 app.use('/api/programas', programasDomain);
-app.use('/api/dashboard', require('./routes/dashboard'));
-app.use('/api/docentes', require('./routes/docentes'));
+app.use('/api/dashboard', dashboardDomain);
+app.use('/api/docentes', docentesDomain);
 app.use('/api/usuarios', usuariosDomain);
-app.use('/api/certificados-final', require('./routes/certificadosFinalMiembros'));
+app.use('/api/certificados-final', certificadosFinalesDomain);
 app.use('/api/admin', adminDomain);
-app.use('/api/cartas-aceptacion', require('./routes/cartasAceptacion'));
-app.use('/api/cartas-termino', require('./routes/cartasTermino'));
-app.use('/api/cronograma', require('./routes/cronograma'));
-app.use('/api/integrantes', require('./routes/integrantesGrupo'));
-//app.use('/api/labores', require('./routes/laboresSociales'));
+app.use('/api/cartas-aceptacion', cartasAceptacionDomain);
+app.use('/api/cartas-termino', cartasTerminoDomain);
+app.use('/api/cronograma', cronogramaDomain);
+app.use('/api/integrantes', integrantesDomain);
 app.use('/api/labores', laboresDomain);
-app.use('/api/estudiantes', require('./routes/estudiantes'));
+app.use('/api/estudiantes', estudiantesDomain);
+app.use('/api/plan', planDomain);
+app.use('/api/informes-finales', informesFinalesDomain);
 app.use('/api/trabajo-social', trabajoSocialDomain);
-app.use('/api/trabajo-social', require('./routes/trabajoSocialSeleccionadoRoutes'));
-app.use('/api/contactos', require('./routes/contactos'));
-app.use('/api/documentos-oficiales',require('./routes/documentosOficiales'));
+app.use('/api/contactos', contactosDomain);
+app.use('/api/documentos-oficiales', documentosOficialesDomain);
 
 const startServer = async () => {
   try {

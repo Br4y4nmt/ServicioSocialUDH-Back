@@ -6,7 +6,10 @@ const {
     updateRegistroConfig,
     getInicioServicioSocial,
     updateInicioServicioSocial,
-    getInicioServicioSocialAlumno
+    getInicioServicioSocialAlumno,
+    getSubidaPlanServicioSocial,
+    updateSubidaPlanServicioSocial,
+    getSubidaPlanServicioSocialAlumno
 } = require('./controller');
 
 const authMiddleware = require('../../../middlewares/authMiddleware');
@@ -33,7 +36,6 @@ router.put(
     updateRegistroConfig
 );
 
-
 router.get(
     '/inicio-servicio-social',
     authMiddleware,
@@ -54,4 +56,26 @@ router.get(
     verificarRol('alumno'),
     getInicioServicioSocialAlumno
 );
+
+router.get(
+    '/subida-plan-servicio-social',
+    authMiddleware,
+    verificarRol('gestor-udh'),
+    getSubidaPlanServicioSocial
+);
+
+router.put(
+    '/subida-plan-servicio-social',
+    authMiddleware,
+    verificarRol('gestor-udh'),
+    updateSubidaPlanServicioSocial
+);
+
+router.get(
+    '/subida-plan-servicio-social/alumno',
+    authMiddleware,
+    verificarRol('alumno'),
+    getSubidaPlanServicioSocialAlumno
+);
+
 module.exports = router;

@@ -34,7 +34,7 @@ const updateInicioServicioSocial = async (
     await config.save();
 
     return {
-        message: 'Configuración actualizada',
+        message: 'Configuración de inicio de servicio social actualizada',
         inicio_servicio_social_habilitado:
             Number(config.inicio_servicio_social_habilitado) === 1
     };

@@ -1,82 +1,94 @@
 const express = require('express');
-const multer = require('multer');
-
-const authMiddleware = require('../../../middlewares/authMiddleware');
-const verificarRol = require('../../../middlewares/verificarRol');
 
 const {
-  healthCheck,
-  previsualizarPlanPdf,
-  guardarPlanPdf,
-  aceptarDesignacion,
-  aprobarCartaTermino,
-  generarCertificadoFinal,
-  obtenerDocumentoCertificadoFinal,
+  getTrabajosSociales,
+  deleteTrabajoSocial,
+  getTrabajoSocialByUsuario,
+  getTrabajoSocialById,
+  deleteTrabajoSeleccionado,
+  declinarTrabajoSocial,
+  updateTrabajoSocial,
+  createTrabajoSocial
 } = require('./controller');
+
+const authMiddleware = require(
+  '../../../middlewares/authMiddleware'
+);
+
+const verificarRol = require(
+  '../../../middlewares/verificarRol'
+);
 
 const router = express.Router();
 
-const uploadAnexo = multer({
-  storage: multer.memoryStorage(),
-  fileFilter: (req, file, cb) => {
-    if (file.mimetype !== 'application/pdf') {
-      return cb(
-        new Error('Solo se permiten archivos PDF')
-      );
-    }
-
-    cb(null, true);
-  },
-});
+router.post(
+  '/',
+  authMiddleware,
+  verificarRol('alumno'),
+  createTrabajoSocial
+);
 
 router.get(
-  '/health',
-  healthCheck
-);
-
-router.post(
-  '/plan/previsualizar',
+  '/trabajos-sociales',
   authMiddleware,
-  verificarRol('alumno'),
-  uploadAnexo.single('anexo'),
-  previsualizarPlanPdf
+  verificarRol(
+    'gestor-udh',
+    'docente supervisor',
+    'programa-academico'
+  ),
+  getTrabajosSociales
 );
 
-router.post(
-  '/plan/guardar',
+router.get(
+  '/usuario/:usuario_id',
   authMiddleware,
-  verificarRol('alumno'),
-  uploadAnexo.single('anexo'),
-  guardarPlanPdf
+  verificarRol(
+    'alumno',
+    'docente supervisor',
+    'gestor-udh'
+  ),
+  getTrabajoSocialByUsuario
 );
 
-router.post(
-  '/designacion/:id/aceptar',
-  authMiddleware,
-  verificarRol('docente supervisor'),
-  aceptarDesignacion
-);
-
-router.post(
-  '/termino/:id/aprobar',
-  authMiddleware,
-  verificarRol('docente supervisor'),
-  aprobarCartaTermino
-);
-
-router.post(
-  '/informe/:id/certificado-final',
+router.delete(
+  '/trabajos-sociales/:trabajoId',
   authMiddleware,
   verificarRol('gestor-udh'),
-  generarCertificadoFinal
+  deleteTrabajoSocial
 );
 
-// Sin authMiddleware a propósito: el QR del certificado debe poder
-// verificarse públicamente, igual que documentos-trabajo y
-// documento-termino.
+router.delete(
+  '/seleccionado/:id',
+  authMiddleware,
+  deleteTrabajoSeleccionado
+);
+
+router.post(
+  '/declinar',
+  authMiddleware,
+  verificarRol('docente supervisor'),
+  declinarTrabajoSocial
+);
+
+router.put(
+  '/:id',
+  authMiddleware,
+  verificarRol(
+    'docente supervisor',
+    'gestor-udh'
+  ),
+  updateTrabajoSocial
+);
+
 router.get(
-  '/documento-certificado-final/:id',
-  obtenerDocumentoCertificadoFinal
+  '/:id',
+  authMiddleware,
+  verificarRol(
+    'alumno',
+    'docente supervisor',
+    'gestor-udh'
+  ),
+  getTrabajoSocialById
 );
 
 module.exports = router;

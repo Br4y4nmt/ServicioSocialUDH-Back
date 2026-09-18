@@ -28,6 +28,12 @@ SystemConfig.init(
       defaultValue: true,
     },
 
+    subida_plan_servicio_social_habilitada: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true,
+    },
+
     updated_at: {
       type: DataTypes.DATE,
       allowNull: false,

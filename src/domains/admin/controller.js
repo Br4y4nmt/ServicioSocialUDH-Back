@@ -18,6 +18,13 @@ const {
     updateInicioServicioSocial: updateInicioServicioSocialService
 } = require('./services/updateInicioServicioSocial.service');
 
+const {
+    getSubidaPlanServicioSocial: getSubidaPlanServicioSocialService
+} = require('./services/getSubidaPlanServicioSocial.service');
+
+const {
+    updateSubidaPlanServicioSocial: updateSubidaPlanServicioSocialService
+} = require('./services/updateSubidaPlanServicioSocial.service');
 
 //IMPERSONAR MASTER
 const impersonateMaster = async (req, res) => {
@@ -141,11 +148,78 @@ const getInicioServicioSocialAlumno = async (req, res) => {
     }
 };
 
+//OBTENER CONFIGURACION DE SUBIDA DEL PLAN DE SERVICIO SOCIAL
+const getSubidaPlanServicioSocial = async (req, res) => {
+    try {
+        const result = await getSubidaPlanServicioSocialService();
+
+        return res.status(200).json(result);
+    } catch (error) {
+        console.error(
+            'Error obteniendo config de subida del plan de servicio social:',
+            error
+        );
+
+        return res.status(error.statusCode || 500).json({
+            message: error.statusCode
+                ? error.message
+                : 'Error obteniendo configuración de subida del plan de servicio social'
+        });
+    }
+};
+
+//ACTUALIZAR CONFIGURACION DE SUBIDA DEL PLAN DE SERVICIO SOCIAL
+const updateSubidaPlanServicioSocial = async (req, res) => {
+    const { subida_plan_servicio_social_habilitada } = req.body;
+
+    try {
+        const result = await updateSubidaPlanServicioSocialService(
+            subida_plan_servicio_social_habilitada
+        );
+
+        return res.status(200).json(result);
+    } catch (error) {
+        console.error(
+            'Error actualizando config de subida del plan de servicio social:',
+            error
+        );
+
+        return res.status(error.statusCode || 500).json({
+            message: error.statusCode
+                ? error.message
+                : 'Error actualizando configuración de subida del plan de servicio social'
+        });
+    }
+};
+
+//OBTENER CONFIGURACION DE SUBIDA DEL PLAN DE SERVICIO SOCIAL PARA ALUMNOS
+const getSubidaPlanServicioSocialAlumno = async (req, res) => {
+    try {
+        const result = await getSubidaPlanServicioSocialService();
+
+        return res.status(200).json(result);
+    } catch (error) {
+        console.error(
+            'Error obteniendo config de subida del plan de servicio social para alumno:',
+            error
+        );
+
+        return res.status(error.statusCode || 500).json({
+            message: error.statusCode
+                ? error.message
+                : 'Error obteniendo configuración de subida del plan de servicio social'
+        });
+    }
+};
+
 module.exports = {
     impersonateMaster,
     getRegistroConfig,
+    updateRegistroConfig,
     getInicioServicioSocial,
     updateInicioServicioSocial,
-    updateRegistroConfig,
-    getInicioServicioSocialAlumno
+    getInicioServicioSocialAlumno,
+    getSubidaPlanServicioSocial,
+    updateSubidaPlanServicioSocial,
+    getSubidaPlanServicioSocialAlumno
 };
