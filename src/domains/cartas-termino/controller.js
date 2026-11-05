@@ -22,6 +22,13 @@ const {
   './services/responderCartaTermino.service'
 );
 
+const {
+  obtenerDocumentoCartaTermino:
+    obtenerDocumentoCartaTerminoService,
+} = require(
+  './services/obtenerDocumentoCartaTermino.service'
+);
+
 // OBTENER CARTAS DE TÉRMINO DEL GRUPO
 const getCartasGrupo = async (req, res) => {
   try {
@@ -54,7 +61,7 @@ const aprobarCartaTermino = async (req, res) => {
     const resultado = await aprobarCartaTerminoService({
       trabajoId: req.params.id,
       usuarioId: req.user?.id || req.user?.id_usuario,
-      baseUrl: obtenerBaseUrl(req),
+      baseUrl: obtenerBaseUrl(),
     });
 
     return res.status(200).json(resultado);
@@ -68,6 +75,36 @@ const aprobarCartaTermino = async (req, res) => {
       message:
         error.message ||
         'Error al aprobar la carta de término',
+    });
+  }
+};
+
+// OBTENER DOCUMENTO DE CARTA DE TÉRMINO
+const obtenerDocumentoCartaTermino = async (req, res) => {
+  try {
+    const rutaPDF =
+      await obtenerDocumentoCartaTerminoService({
+        trabajoId: req.params.id,
+        codigo: req.query.codigo,
+      });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      'inline; filename="carta_termino.pdf"'
+    );
+
+    return res.sendFile(rutaPDF);
+  } catch (error) {
+    console.error(
+      'Error al servir carta de término:',
+      error
+    );
+
+    return res.status(error.status || 500).json({
+      message:
+        error.message ||
+        'Error interno al servir PDF',
     });
   }
 };
@@ -131,4 +168,5 @@ module.exports = {
   aprobarCartaTermino,
   solicitarCartaTermino,
   responderCartaTermino,
+  obtenerDocumentoCartaTermino,
 };

@@ -19,18 +19,19 @@ const limpiarTexto = (
     ).trim();
 };
 
-const obtenerBaseUrl = (
-    req
-) => {
-    const protocolo =
-        req.headers[
-            'x-forwarded-proto'
-        ]
-            ?.split(',')[0]
-            ?.trim() ||
-        req.protocol;
+const obtenerBaseUrl = () => {
+    const baseUrl = process.env.BASE_URL?.replace(
+        /\/+$/,
+        ''
+    );
 
-    return `${protocolo}://${req.get('host')}`;
+    if (!baseUrl) {
+        throw new Error(
+            'BASE_URL no está configurada en el archivo .env'
+        );
+    }
+
+    return baseUrl;
 };
 
 const eliminarArchivoSiExiste = async (

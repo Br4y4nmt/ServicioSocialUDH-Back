@@ -266,7 +266,7 @@ const aceptarDesignacion = async ({
             `carta_aceptacion_${trabajo.id}_${timestamp}.pdf`;
 
         const urlPrincipal =
-            `${baseUrl}/api/trabajo-social/documentos-trabajo/${trabajo.id}`;
+            `${baseUrl}/api/cartas-aceptacion/documentos-trabajo/${trabajo.id}`;
 
         const pdfPrincipal =
             await generarCartaAceptacionPdf({
@@ -325,7 +325,7 @@ const aceptarDesignacion = async ({
                     `${trabajo.id}_${codigo}`;
 
                 const urlVerificacion =
-                    `${baseUrl}/api/trabajo-social/documentos-trabajo/${idVerificacion}`;
+                    `${baseUrl}/api/cartas-aceptacion/documentos-trabajo/${idVerificacion}`;
 
                 const pdfIntegrante =
                     await generarCartaAceptacionPdf({

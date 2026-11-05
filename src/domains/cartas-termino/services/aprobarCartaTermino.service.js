@@ -154,7 +154,7 @@ const aprobarCartaTermino = async ({ trabajoId, usuarioId, baseUrl }) => {
       `carta_termino_${trabajo.id}_${timestamp}.pdf`;
 
     const urlPrincipal =
-      `${baseUrl}/api/trabajo-social/documento-termino/${trabajo.id}`;
+      `${baseUrl}/api/cartas-termino/documento-termino/${trabajo.id}`;
 
     const pdfPrincipal = await generarCartaTerminoPdf({
       nombreEstudiante: estudiante.nombre_estudiante,
@@ -212,7 +212,7 @@ const aprobarCartaTermino = async ({ trabajoId, usuarioId, baseUrl }) => {
           `carta_termino_${trabajo.id}_${codigo}_${timestamp}.pdf`;
 
         const urlVerificacion =
-          `${baseUrl}/api/trabajo-social/documento-termino/${trabajo.id}?codigo=${encodeURIComponent(codigo)}`;
+          `${baseUrl}/api/cartas-termino/documento-termino/${trabajo.id}?codigo=${encodeURIComponent(codigo)}`;
 
         const pdfIntegrante = await generarCartaTerminoPdf({
           nombreEstudiante: nombreCompleto,

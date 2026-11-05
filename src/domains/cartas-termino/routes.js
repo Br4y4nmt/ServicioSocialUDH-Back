@@ -5,6 +5,7 @@ const {
   aprobarCartaTermino,
   solicitarCartaTermino,
   responderCartaTermino,
+  obtenerDocumentoCartaTermino,
 } = require('./controller');
 
 const authMiddleware = require(
@@ -16,6 +17,12 @@ const verificarRol = require(
 );
 
 const router = express.Router();
+
+// OBTENER DOCUMENTO DE CARTA DE TÉRMINO
+router.get(
+  '/documento-termino/:id',
+  obtenerDocumentoCartaTermino
+);
 
 // OBTENER CARTAS DE TÉRMINO DEL GRUPO
 router.get(

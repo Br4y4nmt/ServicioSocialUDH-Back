@@ -71,7 +71,7 @@ const aceptarDesignacion = async (
                     req.user?.id ||
                     req.user?.id_usuario,
                 baseUrl:
-                    obtenerBaseUrl(req)
+                    obtenerBaseUrl()
             });
 
         return res.status(200).json(
