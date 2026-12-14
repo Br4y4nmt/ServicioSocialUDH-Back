@@ -35,7 +35,7 @@ const logoAlternativoPath = path.join(
 const firmaInstitucionalPath = path.join(
   backendRoot,
   'images',
-  'firma.png'
+  'firma.webp'
 );
 
 function getMimeType(filePath) {
@@ -84,7 +84,7 @@ function obtenerLogoServicioSocialUri() {
 function obtenerFirmaInstitucionalUri() {
   if (!fs.existsSync(firmaInstitucionalPath)) {
     throw new Error(
-      'No se encontró la firma institucional (firma.png) en la carpeta images'
+      'No se encontró la firma institucional (firma.webp) en la carpeta images'
     );
   }
 
