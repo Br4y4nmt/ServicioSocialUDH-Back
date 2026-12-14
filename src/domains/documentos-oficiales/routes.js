@@ -1,6 +1,7 @@
 const express = require('express');
 
 const {
+    listarReglamentosPublicos,
     getDocumentos,
     getDocumentosAdmin,
     createDocumento,
@@ -15,6 +16,8 @@ const uploadDocumento = require(
 );
 
 const router = express.Router();
+
+router.get('/reglamentos-publicos', listarReglamentosPublicos);
 
 router.get(
     '/',

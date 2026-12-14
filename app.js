@@ -49,8 +49,8 @@ const informesFinalesDomain = require('./src/domains/informes-finales');
 const app = express();
 
 const corsOptions = {
-  origin: 'http://localhost:3000',
-  //origin: 'https://serviciosocial.udh.edu.pe',
+  //origin: 'http://localhost:3000',
+  origin: 'https://serviciosocial.udh.edu.pe',
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true,
@@ -65,8 +65,8 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        //'frame-ancestors': ["'self'", 'https://serviciosocial.udh.edu.pe'],
-        'frame-ancestors': ["'self'", 'http://localhost:3000'],
+        'frame-ancestors': ["'self'", 'https://serviciosocial.udh.edu.pe'],
+        //'frame-ancestors': ["'self'", 'http://localhost:3000'],
       },
     },
   })

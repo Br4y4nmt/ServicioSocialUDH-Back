@@ -23,6 +23,17 @@ const {
 } = require('./services/deleteDocumento.service');
 
 
+const { getReglamentosPublicos } = require('./services/getReglamentosPublicos.service');
+
+async function listarReglamentosPublicos(req, res) {
+    try {
+        return res.json(await getReglamentosPublicos());
+    } catch (error) {
+        console.error('Error al consultar reglamentos públicos:', error);
+        return res.status(500).json({ message: 'No se pudieron consultar los reglamentos.' });
+    }
+}
+
 //LISTAR DOCUMENTOS OFICIALES
 const getDocumentos = async (req, res) => {
     try {
@@ -181,6 +192,7 @@ const deleteDocumento = async (req, res) => {
     }
 };
 module.exports = {
+    listarReglamentosPublicos,
     getDocumentos,
     getDocumentosAdmin,
     createDocumento,
