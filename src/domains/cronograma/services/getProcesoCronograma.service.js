@@ -1,3 +1,6 @@
+const { omisionesTrabajo } = require('./habilitacionExcepcional.service');
+const { plazosVigentes, historial } = require('./plazosVigentes');
+const { permitir } = require('./permisosEvidencia');
 const CronogramaActividad = require(
     '../../../../models/CronogramaActividad'
 );
@@ -10,14 +13,10 @@ const Estudiantes = require(
     '../../../../models/Estudiantes'
 );
 
-const {
-    obtenerFechaCalendario,
-    sumarDiasCalendario,
-    crearFechaPeru
-} = require('../utils/fechas.util');
+const { plazoActual } = require('../utils/plazos');
 
 const getProcesoCronograma = async (
-    trabajoSocialId
+    trabajoSocialId, actor
 ) => {
     const trabajoId = Number(
         trabajoSocialId
@@ -40,7 +39,8 @@ const getProcesoCronograma = async (
             {
                 attributes: [
                     'id',
-                    'usuario_id',
+                    'usuario_id', 'docente_id', 'programa_academico_id',
+                    'estado_plan_labor_social', 'conformidad_plan_social', 'solicitud_termino',
                     'tipo_servicio_social',
                     'createdAt'
                 ],
@@ -48,7 +48,7 @@ const getProcesoCronograma = async (
                     {
                         model: Estudiantes,
                         attributes: [
-                            'nombre_estudiante'
+                            'nombre_estudiante', 'codigo'
                         ],
                         required: false
                     }
@@ -64,6 +64,7 @@ const getProcesoCronograma = async (
         throw error;
     }
 
+    await permitir(trabajo, actor, 'leer');
     const trabajoPlain = trabajo.get({
         plain: true
     });
@@ -80,10 +81,12 @@ const getProcesoCronograma = async (
                 'justificacion',
                 'fecha',
                 'fecha_fin',
+                'horas',
                 'resultados',
                 'observacion',
                 'estado',
                 'fecha_fin_primero',
+                'plazos_evidencia',
                 'fecha_observacion',
                 'fecha_limite_reenvio',
                 'correccion_habilitada',
@@ -98,162 +101,20 @@ const getProcesoCronograma = async (
         });
 
     const ahora = new Date();
+    const gestor = actor.rol === 'gestor-udh';
+    const admiteCambios = gestor && trabajo.estado_plan_labor_social === 'aceptado' &&
+        trabajo.conformidad_plan_social === 'aceptado' &&
+        !['solicitada', 'aprobada'].includes(trabajo.solicitud_termino);
 
-    const cronograma = actividades.map(
-        (actividad) => {
-            const item = actividad.get({
-                plain: true
-            });
+    const registros = await historial(actividades);
+    const items = await plazosVigentes(actividades, undefined, registros);
+    const omisiones = admiteCambios ? omisionesTrabajo(items, registros, ahora) : null;
+    const cronograma = items.map(
+        (item) => {
 
-            let fechaInicioPermitida = null;
-            let fechaLimite = null;
-            let tipoPlazo = 'normal';
-            let fechaLimiteCalendario = null;
-
-            if (
-                item.estado === 'observado' &&
-                item.correccion_habilitada === true &&
-                item.fecha_limite_reenvio
-            ) {
-                tipoPlazo = 'reenvio';
-
-                if (item.fecha_observacion) {
-                    const inicioReenvio = new Date(
-                        item.fecha_observacion
-                    );
-
-                    if (
-                        !Number.isNaN(
-                            inicioReenvio.getTime()
-                        )
-                    ) {
-                        fechaInicioPermitida =
-                            inicioReenvio;
-                    }
-                }
-
-                const limiteReenvio = new Date(
-                    item.fecha_limite_reenvio
-                );
-
-                if (
-                    !Number.isNaN(
-                        limiteReenvio.getTime()
-                    )
-                ) {
-                    fechaLimite =
-                        limiteReenvio;
-                }
-            } else if (
-                item.fecha_fin_primero
-            ) {
-                const fechaBaseCalendario =
-                    obtenerFechaCalendario(
-                        item.fecha_fin_primero
-                    );
-
-                if (fechaBaseCalendario) {
-                    const inicioCalendario =
-                        sumarDiasCalendario(
-                            fechaBaseCalendario,
-                            -5
-                        );
-
-                    fechaLimiteCalendario =
-                        sumarDiasCalendario(
-                            fechaBaseCalendario,
-                            10
-                        );
-
-                    fechaInicioPermitida =
-                        crearFechaPeru(
-                            inicioCalendario,
-                            0,
-                            0,
-                            0,
-                            0
-                        );
-
-                    fechaLimite =
-                        crearFechaPeru(
-                            fechaLimiteCalendario,
-                            23,
-                            59,
-                            59,
-                            999
-                        );
-                }
-            }
-
-            let estadoPlazo = 'sin_fecha';
-
-            const fechasValidas =
-                fechaInicioPermitida &&
-                fechaLimite &&
-                !Number.isNaN(
-                    fechaInicioPermitida.getTime()
-                ) &&
-                !Number.isNaN(
-                    fechaLimite.getTime()
-                );
-
-            if (fechasValidas) {
-                if (tipoPlazo === 'reenvio') {
-                    if (
-                        ahora < fechaInicioPermitida
-                    ) {
-                        estadoPlazo =
-                            'aun_no_habilitado';
-                    } else if (
-                        ahora > fechaLimite
-                    ) {
-                        estadoPlazo =
-                            'vencido';
-                    } else {
-                        estadoPlazo =
-                            'a_tiempo';
-                    }
-                } else {
-                    if (item.evidencia) {
-                        const fechaEnvioCalendario =
-                            obtenerFechaCalendario(
-                                item.fecha_fin
-                            );
-
-                        if (
-                            fechaEnvioCalendario &&
-                            fechaLimiteCalendario
-                        ) {
-                            if (
-                                fechaEnvioCalendario <=
-                                fechaLimiteCalendario
-                            ) {
-                                estadoPlazo =
-                                    'a_tiempo';
-                            } else {
-                                estadoPlazo =
-                                    'vencido';
-                            }
-                        } else {
-                            estadoPlazo =
-                                'a_tiempo';
-                        }
-                    } else if (
-                        ahora < fechaInicioPermitida
-                    ) {
-                        estadoPlazo =
-                            'aun_no_habilitado';
-                    } else if (
-                        ahora > fechaLimite
-                    ) {
-                        estadoPlazo =
-                            'vencido';
-                    } else {
-                        estadoPlazo =
-                            'a_tiempo';
-                    }
-                }
-            }
+            const plazo = plazoActual(item, ahora);
+            const { inicio: fechaInicioPermitida, limite: fechaLimite,
+                tipo: tipoPlazo, estado: estadoPlazo } = plazo;
 
             let estadoEvidencia =
                 'no_enviado';
@@ -297,6 +158,7 @@ const getProcesoCronograma = async (
                     item.fecha_fin,
                 fecha_fin_primero:
                     item.fecha_fin_primero,
+                horas: item.horas,
                 resultados:
                     item.resultados,
                 observacion:
@@ -315,6 +177,11 @@ const getProcesoCronograma = async (
                     item.createdAt,
                 updatedAt:
                     item.updatedAt,
+                puede_habilitar: Boolean(omisiones?.pendientes.has(item.id)),
+                ...(omisiones?.pendientes.has(item.id) && {
+                    numero_omision: omisiones.pendientes.get(item.id).numero_omision,
+                }),
+                plazo_excepcional: item.plazo_excepcional,
                 tipo_plazo:
                     tipoPlazo,
                 fecha_inicio_permitida:
@@ -350,12 +217,14 @@ const getProcesoCronograma = async (
             createdAt:
                 trabajoPlain.createdAt,
             estudiante: {
+                ...(gestor && { codigo: trabajoPlain.Estudiante?.codigo }),
                 nombre_estudiante:
                     trabajoPlain.Estudiante
                         ?.nombre_estudiante ||
                     null
             }
         },
+        ...(omisiones?.pendientes.size && { aviso_omisiones: omisiones.resumen }),
         total_actividades:
             cronograma.length,
         actividades:

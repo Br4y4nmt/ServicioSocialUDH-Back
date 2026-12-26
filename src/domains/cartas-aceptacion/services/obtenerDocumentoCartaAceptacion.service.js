@@ -1,5 +1,6 @@
-const fs = require('fs/promises');
+const buscarDocumentoMiembro = require('../../documentos/buscarDocumentoMiembro');
 const path = require('path');
+const CartaAceptacion = require('../../../../models/CartaAceptacion');
 
 const TrabajoSocialSeleccionado = require(
     '../../../../models/TrabajoSocialSeleccionado'
@@ -15,50 +16,16 @@ const crearError = (status, message) => {
 const obtenerDocumentoCartaAceptacion = async (
     id
 ) => {
-    const esMiembro = id.includes('_');
-
-    let rutaPDF;
-
-    if (esMiembro) {
-        const nombreArchivo =
-            `carta_aceptacion_${id}.pdf`;
-
-        rutaPDF = path.join(
-            __dirname,
-            '../../../../uploads/cartas_aceptacion',
-            nombreArchivo
-        );
-    } else {
-        const trabajo =
-            await TrabajoSocialSeleccionado.findByPk(
-                id
-            );
-
-        if (
-            !trabajo ||
-            !trabajo.carta_aceptacion_pdf
-        ) {
-            throw crearError(
-                404,
-                'Archivo no encontrado para este trabajo social'
-            );
-        }
-
-        rutaPDF = path.join(
-            __dirname,
-            '../../../../uploads/cartas_aceptacion',
-            trabajo.carta_aceptacion_pdf
-        );
+    const datos = /^(\d+)(?:_(\d+))?$/.exec(String(id));
+    if (!datos) throw crearError(404, 'Documento no encontrado.');
+    const trabajo = await TrabajoSocialSeleccionado.findByPk(datos[1]);
+    if (!trabajo || trabajo.estado_plan_labor_social === 'rechazado') {
+        throw crearError(404, 'Esta carta de aceptación no está vigente.');
     }
-
-    try {
-        await fs.access(rutaPDF);
-    } catch {
-        throw crearError(
-            404,
-            'Archivo PDF no existe en el servidor'
-        );
-    }
+    const carta = datos[2] && await buscarDocumentoMiembro(CartaAceptacion, trabajo.id, datos[2]);
+    const nombreArchivo = datos[2] ? carta?.nombre_archivo_pdf : trabajo.carta_aceptacion_pdf;
+    if (!nombreArchivo || path.basename(nombreArchivo) !== nombreArchivo) throw crearError(404, 'Archivo no encontrado para este trabajo social');
+    const rutaPDF = path.join(__dirname, '../../../../uploads/cartas_aceptacion', nombreArchivo);
 
     return rutaPDF;
 };

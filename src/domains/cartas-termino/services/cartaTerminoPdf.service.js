@@ -1,7 +1,7 @@
 const fs = require('fs');
+const { validarImagenes } = require('../../documentos/validaciones');
 const path = require('path');
 const Handlebars = require('handlebars');
-const puppeteer = require('puppeteer');
 const QRCode = require('qrcode');
 
 const templatePath = path.join(
@@ -10,12 +10,6 @@ const templatePath = path.join(
 );
 
 const backendRoot = path.join(__dirname, '../../../..');
-
-const firmasPath = path.join(
-  backendRoot,
-  'uploads',
-  'firmas'
-);
 
 const logoPrincipalPath = path.join(
   backendRoot,
@@ -68,29 +62,6 @@ function obtenerLogoDataUri() {
   );
 }
 
-function obtenerFirmaDataUri(firmaDigital) {
-  if (!firmaDigital) {
-    throw new Error(
-      'El docente no tiene una firma digital registrada'
-    );
-  }
-
-  const nombreArchivo = path.basename(firmaDigital);
-
-  const rutaFirma = path.join(
-    firmasPath,
-    nombreArchivo
-  );
-
-  if (!fs.existsSync(rutaFirma)) {
-    throw new Error(
-      'El archivo de firma digital del docente no existe'
-    );
-  }
-
-  return archivoADataUri(rutaFirma);
-}
-
 function formatearFecha(fecha = new Date()) {
   return new Intl.DateTimeFormat('es-PE', {
     timeZone: 'America/Lima',
@@ -127,24 +98,15 @@ async function renderTemplate(data) {
   return template(data);
 }
 
-async function generarPdfDesdeHtml(html) {
-  let browser;
-
+async function generarPdfDesdeHtml(html, browser) {
+  const page = await browser.newPage();
   try {
-    browser = await puppeteer.launch({
-      headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-      ],
-    });
-
-    const page = await browser.newPage();
 
     await page.setContent(html, {
       waitUntil: 'networkidle0',
     });
 
+    await validarImagenes(page);
     const pdf = await page.pdf({
       format: 'A4',
       printBackground: true,
@@ -159,9 +121,7 @@ async function generarPdfDesdeHtml(html) {
 
     return Buffer.from(pdf);
   } finally {
-    if (browser) {
-      await browser.close();
-    }
+    await page.close();
   }
 }
 
@@ -171,8 +131,9 @@ async function generarCartaTerminoPdf({
   nombreFacultad,
   nombreLabor,
   nombreDocente,
-  firmaDigital,
+  firmaDataUri,
   urlVerificacion,
+  browser,
   fecha = new Date(),
 }) {
   if (!nombreEstudiante) {
@@ -208,11 +169,9 @@ async function generarCartaTerminoPdf({
   const [
     qrDataUri,
     logoDataUri,
-    firmaDataUri,
   ] = await Promise.all([
     generarQrDataUri(urlVerificacion),
     Promise.resolve(obtenerLogoDataUri()),
-    Promise.resolve(obtenerFirmaDataUri(firmaDigital)),
   ]);
 
   const html = await renderTemplate({
@@ -228,7 +187,7 @@ async function generarCartaTerminoPdf({
     urlVerificacion,
   });
 
-  return generarPdfDesdeHtml(html);
+  return generarPdfDesdeHtml(html, browser);
 }
 
 module.exports = {

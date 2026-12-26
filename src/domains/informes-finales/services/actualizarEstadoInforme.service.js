@@ -1,78 +1,40 @@
-const TrabajoSocialSeleccionado = require(
-  '../../../../models/TrabajoSocialSeleccionado'
-);
+const path = require('node:path');
+const Trabajo = require('../../../../models/TrabajoSocialSeleccionado');
+const Observacion = require('../../../../models/ObservacionTrabajoSocial');
+const { verificarSupervisor } = require('../../plan/services/permisosPlan');
+const { leerPdf } = require('../../documentos/validaciones');
+const { carpeta, fallo, cargarTrabajo } = require('./informe');
 
-const ObservacionTrabajoSocial = require(
-  '../../../../models/ObservacionTrabajoSocial'
-);
+async function actualizarEstadoInforme({ trabajoId, nuevoEstado, observacion, usuarioId, rol, archivoRevisado }) {
+  if (!['aprobado', 'rechazado'].includes(nuevoEstado)) throw fallo(400, 'Estado inválido.');
+  const motivo = typeof observacion === 'string' ? observacion.trim() : '';
+  if (nuevoEstado === 'rechazado' && !motivo) throw fallo(400, 'Indica el motivo del rechazo.');
 
-const crearError = (status, message) => {
-  const error = new Error(message);
-  error.status = status;
-  return error;
-};
+  return Trabajo.sequelize.transaction(async transaction => {
+    const trabajo = await cargarTrabajo(trabajoId, transaction);
+    if (rol !== 'programa-academico') {
+      await verificarSupervisor(trabajo, rol, usuarioId, transaction);
+    }
+    if (trabajo.estado_informe_final !== 'pendiente' || !archivoRevisado ||
+        trabajo.informe_final_pdf !== archivoRevisado || path.basename(archivoRevisado) !== archivoRevisado) {
+      throw fallo(409, 'El informe cambió o ya fue revisado. Actualiza la lista antes de continuar.');
+    }
 
-const actualizarEstadoInforme = async ({
-  trabajoId,
-  nuevoEstado,
-  observacion,
-  usuarioId,
-}) => {
-  const estadosValidos = [
-    'pendiente',
-    'aprobado',
-    'rechazado',
-  ];
+    if (nuevoEstado === 'rechazado') {
+      await Observacion.create({
+        trabajo_id: trabajo.id, usuario_id: usuarioId,
+        tipo: 'rechazo_informe', observacion: motivo,
+      }, { transaction });
+    } else {
+      try {
+        await leerPdf(path.join(carpeta, archivoRevisado));
+      } catch {
+        throw fallo(409, 'No se puede aprobar el informe porque el PDF no está disponible o es ilegible.');
+      }
+    }
+    await trabajo.update({ estado_informe_final: nuevoEstado }, { transaction });
+    return { message: `Estado del informe actualizado a '${nuevoEstado}' correctamente`, trabajo };
+  });
+}
 
-  if (!estadosValidos.includes(nuevoEstado)) {
-    throw crearError(
-      400,
-      'Estado inválido'
-    );
-  }
-
-  if (
-    nuevoEstado === 'rechazado' &&
-    (!observacion || observacion.trim() === '')
-  ) {
-    throw crearError(
-      400,
-      'Debe proporcionar una observación al rechazar el informe'
-    );
-  }
-
-  const trabajo =
-    await TrabajoSocialSeleccionado.findByPk(
-      trabajoId
-    );
-
-  if (!trabajo) {
-    throw crearError(
-      404,
-      'Trabajo social no encontrado'
-    );
-  }
-
-  if (nuevoEstado === 'rechazado') {
-    await ObservacionTrabajoSocial.create({
-      trabajo_id: trabajoId,
-      usuario_id: usuarioId,
-      tipo: 'rechazo_informe',
-      observacion: observacion.trim(),
-    });
-  }
-
-  trabajo.estado_informe_final = nuevoEstado;
-
-  await trabajo.save();
-
-  return {
-    message:
-      `Estado del informe actualizado a '${nuevoEstado}' correctamente`,
-    trabajo,
-  };
-};
-
-module.exports = {
-  actualizarEstadoInforme,
-};
+module.exports = { actualizarEstadoInforme };

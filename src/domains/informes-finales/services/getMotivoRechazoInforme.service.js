@@ -43,7 +43,7 @@ const getMotivoRechazoInforme = async (
         trabajo_id: trabajoId,
         tipo: 'rechazo_informe',
       },
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['id', 'DESC']],
     });
 
   if (!observacion) {

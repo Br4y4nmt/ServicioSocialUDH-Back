@@ -1,21 +1,10 @@
 const Estudiantes = require('../../../../models/Estudiantes');
-const ProgramasAcademicos = require('../../../../models/ProgramasAcademicos');
-const Facultades = require('../../../../models/Facultades');
+const { programaConFacultad } = require('../../estudiantes/services/programaConFacultad');
 
 const getUltimosEstudiantes = async () => {
     const estudiantes = await Estudiantes.findAll({
-        include: [
-            {
-                model: ProgramasAcademicos,
-                as: 'programa',
-                attributes: ['nombre_programa']
-            },
-            {
-                model: Facultades,
-                as: 'facultad',
-                attributes: ['nombre_facultad']
-            }
-        ],
+        attributes: ['id_estudiante', 'codigo', 'nombre_estudiante'],
+        include: [programaConFacultad()],
         order: [
             ['id_estudiante', 'DESC']
         ],
@@ -26,7 +15,7 @@ const getUltimosEstudiantes = async () => {
         id: e.id_estudiante,
         codigo: e.codigo,
         estudiante: e.nombre_estudiante,
-        facultad: e.facultad?.nombre_facultad || 'SIN FACULTAD',
+        facultad: e.programa?.Facultade?.nombre_facultad || 'SIN FACULTAD',
         programa: e.programa?.nombre_programa || 'SIN PROGRAMA',
         estado: 'ACTIVO'
     }));

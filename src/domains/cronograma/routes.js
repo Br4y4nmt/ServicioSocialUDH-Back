@@ -25,12 +25,21 @@ const upload = require(
   '../../../middlewares/multerConfig'
 );
 
+const verificarPermisoEstudiante = require('../../../middlewares/verificarPermisoEstudiante');
+
 const router = express.Router();
+router.use('/habilitaciones', require('./habilitaciones.routes'));
+router.get('/cambios-fecha/:id/plan/:version', authMiddleware, verificarRol('gestor-udh'),
+  require('./services/historialFechas').descargar);
+const plazos = require('./plazos.controller');
+router.get('/plazos', authMiddleware, verificarRol('gestor-udh'), plazos);
+router.put('/plazos', authMiddleware, verificarRol('gestor-udh'), plazos);
 
 router.post(
   '/evidencia/:actividad_id',
   authMiddleware,
   verificarRol('alumno'),
+  verificarPermisoEstudiante,
   upload.single('evidencia'),
   uploadEvidencia
 );
@@ -102,16 +111,14 @@ router.patch(
   '/:id/habilitar-correccion',
   authMiddleware,
   verificarRol('alumno'),
+  verificarPermisoEstudiante,
   habilitarCorreccion
 );
 
 router.put(
-  '/:id/fecha-fin-primero',
+  '/trabajos/:id/fechas',
   authMiddleware,
-  verificarRol(
-    'gestor-udh',
-    'docente supervisor'
-  ),
+  verificarRol('gestor-udh'),
   actualizarFecha
 );
 

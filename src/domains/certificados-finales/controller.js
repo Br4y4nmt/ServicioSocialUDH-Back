@@ -1,3 +1,4 @@
+const { enviarPdf } = require('../documentos/validaciones');
 const {
   getCertificadosGrupo: getCertificadosGrupoService,
 } = require('./services/getCertificadosGrupo.service');
@@ -51,6 +52,7 @@ const generarCertificadoFinal = async (req, res) => {
   try {
     const resultado = await generarCertificadoFinalService({
       trabajoId: req.params.id,
+      usuarioId: req.user.id || req.user.id_usuario,
       baseUrl: obtenerBaseUrl(),
     });
 
@@ -80,13 +82,7 @@ const obtenerDocumentoCertificadoFinal = async (req, res) => {
       codigo,
     });
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader(
-      'Content-Disposition',
-      'inline; filename="Certificado_Final.pdf"'
-    );
-
-    return res.sendFile(rutaPDF);
+    return await enviarPdf(res, rutaPDF, 'Certificado_Final.pdf');
   } catch (error) {
     console.error('Error al servir certificado final:', error);
 

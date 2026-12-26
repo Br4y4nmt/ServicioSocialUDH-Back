@@ -1,9 +1,6 @@
+const { validarProgramaDocente } = require('./programaDocente');
 const { Op } = require('sequelize');
-const path = require('path');
-const fs = require('fs');
-
-const sequelize = require('../../../../config/database');
-const Docentes = require('../../../../models/Docentes');
+const { conCuentaDocente } = require('./conCuentaDocente');
 const Usuario = require('../../../../models/Usuario');
 
 const resetDocente = async (
@@ -15,22 +12,7 @@ const resetDocente = async (
         programa_academico_id
     }
 ) => {
-    const transaction = await sequelize.transaction();
-
-    try {
-        const docente = await Docentes.findByPk(
-            id_docente,
-            {
-                transaction
-            }
-        );
-
-        if (!docente) {
-            const error = new Error('Docente no encontrado');
-            error.statusCode = 404;
-            throw error;
-        }
-
+    return conCuentaDocente({ id_docente }, async (docente, usuario, transaction) => {
         if (!email || !facultad || !programa_academico_id) {
             const error = new Error(
                 'Los campos email, facultad y programa_academico_id son obligatorios'
@@ -39,6 +21,7 @@ const resetDocente = async (
             throw error;
         }
 
+        await validarProgramaDocente(programa_academico_id, facultad, transaction);
         const usuarioExistente = await Usuario.findOne({
             where: {
                 email,
@@ -57,66 +40,16 @@ const resetDocente = async (
             throw error;
         }
 
-        const docenteConCorreo = await Docentes.findOne({
-            where: {
-                email,
-                id_docente: {
-                    [Op.ne]: id_docente
-                }
-            },
-            transaction
-        });
-
-        if (docenteConCorreo) {
-            const error = new Error(
-                'El correo ya está registrado por otro docente.'
-            );
-            error.statusCode = 409;
-            throw error;
-        }
-
-        if (docente.firma_digital) {
-            const firmaPath = path.join(
-                process.cwd(),
-                'uploads',
-                'firmas',
-                docente.firma_digital
-            );
-
-            if (fs.existsSync(firmaPath)) {
-                fs.unlinkSync(firmaPath);
-            }
-        }
-
         await docente.update(
             {
                 nombre_docente: nombre_docente ?? null,
-                email,
-                facultad_id: facultad,
                 programa_academico_id,
-                dni: null,
-                celular: '',
                 firma_digital: null
             },
             {
                 transaction
             }
         );
-
-        const usuario = await Usuario.findByPk(
-            docente.id_usuario,
-            {
-                transaction
-            }
-        );
-
-        if (!usuario) {
-            const error = new Error(
-                'Usuario asociado no encontrado'
-            );
-            error.statusCode = 404;
-            throw error;
-        }
 
         await usuario.update(
             {
@@ -130,15 +63,10 @@ const resetDocente = async (
             }
         );
 
-        await transaction.commit();
-
         return {
             message: 'Docente y usuario actualizados correctamente con datos reiniciados.'
         };
-    } catch (error) {
-        await transaction.rollback();
-        throw error;
-    }
+    });
 };
 
 module.exports = {

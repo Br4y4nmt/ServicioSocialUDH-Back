@@ -1,12 +1,8 @@
-const { Op } = require('sequelize');
-
 const TrabajoSocialSeleccionado = require(
   '../../../../models/TrabajoSocialSeleccionado'
 );
 
-const IntegranteGrupo = require(
-  '../../../../models/IntegranteGrupo'
-);
+const { agruparIntegrantes } = require('../../integrantes/services/datosIntegrantes');
 
 const Estudiantes = require(
   '../../../../models/Estudiantes'
@@ -20,14 +16,15 @@ const Docentes = require(
   '../../../../models/Docentes'
 );
 
-const getTrabajosSociales = async () => {
+const getTrabajosSociales = async ({ usuarioDocente } = {}) => {
+  if (usuarioDocente === null) return [];
   const trabajos =
     await TrabajoSocialSeleccionado.findAll({
       include: [
         {
           model: Estudiantes,
           attributes: [
-            'nombre_estudiante',
+            'nombre_estudiante', 'codigo',
           ],
           required: false,
         },
@@ -44,7 +41,8 @@ const getTrabajosSociales = async () => {
           attributes: [
             'nombre_docente',
           ],
-          required: false,
+          required: usuarioDocente !== undefined,
+          ...(usuarioDocente !== undefined && { where: { id_usuario: usuarioDocente } }),
         },
       ],
       order: [
@@ -68,57 +66,7 @@ const getTrabajosSociales = async () => {
         (trabajo) => trabajo.id
       );
 
-  let integrantes = [];
-
-  if (idsTrabajosGrupales.length > 0) {
-    integrantes =
-      await IntegranteGrupo.findAll({
-        where: {
-          trabajo_social_id: {
-            [Op.in]:
-              idsTrabajosGrupales,
-          },
-        },
-        order: [
-          [
-            'trabajo_social_id',
-            'ASC',
-          ],
-          [
-            'id_integrante',
-            'ASC',
-          ],
-        ],
-      });
-  }
-
-  const integrantesPorTrabajo = {};
-
-  integrantes.forEach(
-    (integrante) => {
-      const integrantePlain =
-        integrante.get({
-          plain: true,
-        });
-
-      const trabajoId =
-        integrantePlain.trabajo_social_id;
-
-      if (
-        !integrantesPorTrabajo[
-          trabajoId
-        ]
-      ) {
-        integrantesPorTrabajo[
-          trabajoId
-        ] = [];
-      }
-
-      integrantesPorTrabajo[
-        trabajoId
-      ].push(integrantePlain);
-    }
-  );
+  const integrantesPorTrabajo = await agruparIntegrantes(idsTrabajosGrupales);
 
   return trabajos.map(
     (trabajo) => {

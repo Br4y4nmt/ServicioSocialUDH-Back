@@ -101,7 +101,7 @@
     <tbody>
       {{#each actividades}}
         <tr>
-          <td>{{actividad}}</td>
+          <td>{{actividad}}{{#if horas}}<br><strong>{{horas}} h</strong>{{/if}}</td>
           <td>{{justificacion}}</td>
           <td class="col-fecha">{{fecha}}</td>
           <td class="col-fecha">{{fechaFin}}</td>
@@ -110,5 +110,6 @@
       {{/each}}
     </tbody>
   </table>
+  {{#if totalHoras}}<p><strong>Total de horas programadas: {{totalHoras}} h</strong></p>{{/if}}
 </body>
 </html>

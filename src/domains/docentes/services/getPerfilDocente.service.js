@@ -1,29 +1,15 @@
-const Docentes = require('../../../../models/Docentes');
-const Facultades = require('../../../../models/Facultades');
-const ProgramasAcademicos = require('../../../../models/ProgramasAcademicos');
+const { Docentes } = require('../../../../models');
+const { incluirProgramaDocente, datosDocente } = require('./programaDocente');
 
 const getPerfilDocente = async (idUsuario) => {
     const docente = await Docentes.findOne({
         where: {
             id_usuario: idUsuario
         },
-        attributes: [
-            'dni',
-            'celular',
-            'facultad_id',
-            'programa_academico_id'
-        ],
+        attributes: ['programa_academico_id'],
         include: [
-            {
-                model: Facultades,
-                as: 'Facultade',
-                attributes: ['nombre_facultad']
-            },
-            {
-                model: ProgramasAcademicos,
-                as: 'ProgramasAcademico',
-                attributes: ['nombre_programa']
-            }
+            { association: 'Usuario', attributes: ['dni', 'email', 'whatsapp'], required: true },
+            incluirProgramaDocente()
         ]
     });
 
@@ -33,13 +19,15 @@ const getPerfilDocente = async (idUsuario) => {
         throw error;
     }
 
+    const perfil = datosDocente(docente);
     return {
-        dni: docente.dni,
-        celular: docente.celular,
-        facultad_id: docente.facultad_id,
-        facultad_nombre: docente.Facultade?.nombre_facultad || null,
+        dni: docente.Usuario.dni,
+        email: docente.Usuario.email,
+        celular: docente.Usuario.whatsapp,
+        facultad_id: perfil.facultad_id,
+        facultad_nombre: perfil.Facultade?.nombre_facultad || null,
         programa_id: docente.programa_academico_id,
-        programa_nombre: docente.ProgramasAcademico?.nombre_programa || null
+        programa_nombre: perfil.ProgramaDelDocente?.nombre_programa || null
     };
 };
 

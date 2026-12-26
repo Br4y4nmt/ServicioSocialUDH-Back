@@ -18,9 +18,12 @@ CertificadoFinalMiembro.init({
     },
     onDelete: 'CASCADE'
   },
-  codigo_universitario: {
-    type: DataTypes.STRING(20),
-    allowNull: false
+  estudiante_id: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: { model: 'estudiantes', key: 'id_estudiante' },
+    onDelete: 'RESTRICT',
+    onUpdate: 'CASCADE'
   },
   nombre_archivo_pdf: {
     type: DataTypes.STRING,
@@ -30,6 +33,7 @@ CertificadoFinalMiembro.init({
   sequelize,
   modelName: 'CertificadoFinalMiembro',
   tableName: 'certificados_final_miembros',
+  indexes: [{ name: 'uq_cfm_trabajo_estudiante', unique: true, fields: ['trabajo_id', 'estudiante_id'] }],
   timestamps: true
 });
 

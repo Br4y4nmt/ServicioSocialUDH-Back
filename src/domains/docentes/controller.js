@@ -54,7 +54,7 @@ const {
 //LISTAR DOCENTES
 const getDocentes = async (req, res) => {
     try {
-        const docentes = await getDocentesService();
+        const docentes = await getDocentesService(['gestor-udh', 'programa-academico'].includes(req.userRole));
 
         return res.status(200).json(docentes);
     } catch (error) {
@@ -170,9 +170,7 @@ const updatePerfilDocente = async (req, res) => {
             celular,
             id_usuario,
             dni,
-            firma_digital: req.file
-                ? req.file.filename
-                : null
+            archivoFirma: req.file
         });
 
         return res.status(200).json(result);
@@ -285,9 +283,7 @@ const updateCelularFirma = async (req, res) => {
             id_usuario,
             {
                 celular,
-                firma_digital: req.file
-                    ? req.file.filename
-                    : null
+                archivoFirma: req.file
             }
         );
 
@@ -344,6 +340,8 @@ const getTrabajosSociales = async (
     const trabajosSociales =
       await getTrabajosSocialesService({
         docenteId: req.params.docenteId,
+        incluirEvidencias: req.userRole === 'docente supervisor' && Boolean(req.user.id) && req.query.evidencias === '1',
+        usuarioDocente: req.userRole === 'docente supervisor' ? req.user.id : undefined,
         estado: req.query.estado,
       });
 
@@ -391,8 +389,11 @@ const updateAsesor = async (req, res) => {
     const resultado =
       await updateAsesorService({
         trabajoId: req.params.trabajoId,
-        nuevoDocenteId:
-          req.body.nuevo_docente_id,
+        nuevoDocenteId: req.body?.nuevo_docente_id,
+        anteriorId: req.body?.docente_actual_id,
+        gestorId: req.user.id || req.user.id_usuario,
+        motivo: req.body?.motivo,
+        autorizacion: req.body?.autorizacion,
       });
 
     return res.status(200).json(resultado);

@@ -2,12 +2,13 @@ const express = require('express');
 
 const {
   getTrabajosSociales,
-  deleteTrabajoSocial,
+  anularTrabajoSocial,
   getTrabajoSocialByUsuario,
   getTrabajoSocialById,
   deleteTrabajoSeleccionado,
   declinarTrabajoSocial,
   updateTrabajoSocial,
+  previsualizarGrupo,
   createTrabajoSocial
 } = require('./controller');
 
@@ -19,12 +20,23 @@ const verificarRol = require(
   '../../../middlewares/verificarRol'
 );
 
+const verificarPermisoEstudiante = require('../../../middlewares/verificarPermisoEstudiante');
+
 const router = express.Router();
+
+router.post(
+  '/revisar-grupo',
+  authMiddleware,
+  verificarRol('alumno'),
+  verificarPermisoEstudiante,
+  previsualizarGrupo
+);
 
 router.post(
   '/',
   authMiddleware,
   verificarRol('alumno'),
+  verificarPermisoEstudiante,
   createTrabajoSocial
 );
 
@@ -50,16 +62,21 @@ router.get(
   getTrabajoSocialByUsuario
 );
 
-router.delete(
-  '/trabajos-sociales/:trabajoId',
+router.get('/gestor/anulaciones', authMiddleware, verificarRol('gestor-udh'),
+  require('./services/anulaciones.service').historialAnulaciones);
+
+router.post(
+  '/trabajos-sociales/:trabajoId/anular',
   authMiddleware,
   verificarRol('gestor-udh'),
-  deleteTrabajoSocial
+  anularTrabajoSocial
 );
 
 router.delete(
   '/seleccionado/:id',
   authMiddleware,
+  verificarRol('alumno'),
+  verificarPermisoEstudiante,
   deleteTrabajoSeleccionado
 );
 

@@ -1,7 +1,7 @@
 const fs = require('fs');
+const { validarImagenes } = require('../../documentos/validaciones');
 const path = require('path');
 const Handlebars = require('handlebars');
-const puppeteer = require('puppeteer');
 const QRCode = require('qrcode');
 
 const templatePath = path.join(
@@ -133,24 +133,15 @@ async function renderTemplate(templateData) {
   return template(templateData);
 }
 
-async function generarPdfDesdeHtml(html) {
-  let browser;
-
+async function generarPdfDesdeHtml(html, browser) {
+  const page = await browser.newPage();
   try {
-    browser = await puppeteer.launch({
-      headless: true,
-      args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-      ],
-    });
-
-    const page = await browser.newPage();
 
     await page.setContent(html, {
       waitUntil: 'networkidle0',
     });
 
+    await validarImagenes(page);
     const pdf = await page.pdf({
       format: 'A4',
       landscape: true,
@@ -166,9 +157,7 @@ async function generarPdfDesdeHtml(html) {
 
     return Buffer.from(pdf);
   } finally {
-    if (browser) {
-      await browser.close();
-    }
+    await page.close();
   }
 }
 
@@ -176,6 +165,7 @@ async function generarCertificadoFinalPdf({
   nombreEstudiante,
   nombrePrograma,
   urlVerificacion,
+  browser,
   fecha = new Date(),
 }) {
   if (!nombreEstudiante) {
@@ -206,7 +196,7 @@ async function generarCertificadoFinalPdf({
     urlVerificacion,
   });
 
-  return generarPdfDesdeHtml(html);
+  return generarPdfDesdeHtml(html, browser);
 }
 
 module.exports = {

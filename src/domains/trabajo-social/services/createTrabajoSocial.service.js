@@ -1,3 +1,5 @@
+const { incluirEstudiante, datosIntegrante } = require('../../integrantes/services/datosIntegrantes');
+const { prepararIntegrante } = require('../../integrantes/services/cuentaIntegrante.service');
 const sequelize = require(
   '../../../../config/database'
 );
@@ -11,6 +13,7 @@ const Estudiantes = require(
   '../../../../models/Estudiantes'
 );
 
+const { inscripcion } = require('../../reportes/periodos');
 const SystemConfig = require(
   '../../../../models/SystemConfig'
 );
@@ -25,6 +28,9 @@ const {
   Op
 } = require('sequelize');
 
+const { estadoVigente, grupoVigente } = require('./vigencia');
+const { validarCupo } = require('../../labores/services/limites.service');
+
 const createError = (
   status,
   message,
@@ -38,7 +44,7 @@ const createError = (
   return error;
 };
 
-const createTrabajoSocial = async ({
+const procesarSolicitud = async ({
   usuarioId,
   programaAcademicoId,
   docenteId,
@@ -47,8 +53,14 @@ const createTrabajoSocial = async ({
   tipoServicioSocial,
   lineaAccionId,
   integrantes
-}) => {
-  const t = await sequelize.transaction();
+}, soloConsulta) => {
+  if (soloConsulta && tipoServicioSocial !== 'grupal') {
+    throw createError(400, 'La revisión requiere una solicitud grupal.');
+  }
+  if (tipoServicioSocial === 'grupal' && Array.isArray(integrantes)) {
+    await validarCupo(laborSocialId, integrantes.length + 1, null, lineaAccionId);
+  }
+  const t = await sequelize.transaction({ isolationLevel: 'READ COMMITTED' });
 
   try {
     if (
@@ -61,11 +73,27 @@ const createTrabajoSocial = async ({
       );
     }
 
+    const principal = await Estudiantes.findOne({
+      where: { id_usuario: Number(usuarioId) },
+      attributes: ['id_estudiante', 'codigo', 'nombre_estudiante'],
+      include: [{ association: 'Usuario', attributes: ['email'], required: true }],
+      transaction: t, lock: soloConsulta ? false : t.LOCK.UPDATE
+    });
+    if (!principal?.codigo || (soloConsulta && !principal.nombre_estudiante?.trim())) {
+      throw createError(400, 'No se pudo identificar al responsable. Revisa tu perfil.');
+    }
+    if (await IntegranteGrupo.findOne({
+      where: { estudiante_id: principal.id_estudiante },
+      include: [grupoVigente()], transaction: t
+    })) {
+      throw createError(409, 'Ya perteneces a un grupo de servicio social vigente.');
+    }
+
     const servicioExistente =
       await TrabajoSocialSeleccionado.findOne({
         where: {
-          usuario_id:
-            parseInt(usuarioId)
+          ...estadoVigente(),
+          usuario_id: parseInt(usuarioId)
         },
         transaction: t
       });
@@ -188,15 +216,6 @@ const createTrabajoSocial = async ({
         );
       }
 
-      if (
-        integrantes.length === 0
-      ) {
-        throw createError(
-          400,
-          'Debes enviar al menos un integrante'
-        );
-      }
-
       const codigos = integrantes
         .map((item) => {
           if (
@@ -220,15 +239,12 @@ const createTrabajoSocial = async ({
           }
 
           return '';
-        })
-        .filter(Boolean);
+        });
 
-      if (
-        codigos.length === 0
-      ) {
+      if (codigos.some(codigo => !/^\d{10}$/.test(codigo))) {
         throw createError(
           400,
-          'No se enviaron códigos válidos'
+          'Todos los integrantes deben tener un código universitario de 10 dígitos.'
         );
       }
 
@@ -336,6 +352,10 @@ const createTrabajoSocial = async ({
               noEncontrados
           }
         );
+      }
+
+      if (resultados.some(r => r.datos.codigo && String(r.datos.codigo).trim() !== r.codigoSolicitado)) {
+        throw createError(409, 'La universidad devolvió un código diferente al consultado. Verifica los códigos.');
       }
 
       const erroresValidacion =
@@ -609,44 +629,27 @@ const createTrabajoSocial = async ({
           )
           .filter(Boolean);
 
-      const correosIntegrantes =
-        integrantesProcesados
-          .map(
-            (i) =>
-              String(
-                i.correo_institucional
-              )
-                .trim()
-                .toLowerCase()
-          )
-          .filter(Boolean);
+      const estudiantesGrupo = await Estudiantes.findAll({
+        where: { codigo: { [Op.in]: codigosIntegrantes } },
+        attributes: ['id_estudiante', 'id_usuario'], transaction: t, lock: soloConsulta ? false : t.LOCK.UPDATE
+      });
+      const usuariosGrupo = estudiantesGrupo.map(e => e.id_usuario).filter(Boolean);
+      if (usuariosGrupo.length && await TrabajoSocialSeleccionado.findOne({
+        where: { usuario_id: { [Op.in]: usuariosGrupo }, ...estadoVigente() },
+        attributes: ['id'], transaction: t
+      })) {
+        throw createError(409, 'Uno de los integrantes ya es responsable de un trabajo social vigente.');
+      }
 
-      const integrantesYaRegistrados =
+      const coincidencias =
         await IntegranteGrupo.findAll({
-          where: {
-            [Op.or]: [
-              {
-                codigo: {
-                  [Op.in]:
-                    codigosIntegrantes
-                }
-              },
-              {
-                correo_institucional: {
-                  [Op.in]:
-                    correosIntegrantes
-                }
-              }
-            ]
-          },
-          attributes: [
-            'trabajo_social_id',
-            'codigo',
-            'correo_institucional'
-          ],
+          include: [grupoVigente(), incluirEstudiante({ detalle: true })],
+          where: { estudiante_id: estudiantesGrupo.map(e => e.id_estudiante) },
+          attributes: ['trabajo_social_id', 'estudiante_id'],
           transaction: t
         });
 
+      const integrantesYaRegistrados = coincidencias.map(datosIntegrante);
       if (
         integrantesYaRegistrados.length >
         0
@@ -704,9 +707,24 @@ const createTrabajoSocial = async ({
       }
     }
 
+    if (tipoServicioSocial === 'grupal') {
+      if (new Set(integrantesProcesados.map(i => String(i.codigo).trim())).size !== integrantesProcesados.length) {
+        throw createError(400, 'Los integrantes deben ser estudiantes distintos.');
+      }
+      const limites = await validarCupo(laborSocialId, integrantesProcesados.length + 1, t, lineaAccionId);
+      if (soloConsulta) {
+        const lista = [
+          { codigo: principal.codigo, nombre_completo: principal.nombre_estudiante },
+          ...integrantesProcesados.map(({ codigo, nombre_completo }) => ({ codigo, nombre_completo }))
+        ];
+        await t.commit();
+        return { ...limites, integrantes: lista };
+      }
+    }
     const nuevoRegistro =
       await TrabajoSocialSeleccionado.create(
         {
+          ...await inscripcion(t),
           usuario_id:
             parseInt(usuarioId),
           programa_academico_id:
@@ -737,15 +755,12 @@ const createTrabajoSocial = async ({
       tipoServicioSocial ===
       'grupal'
     ) {
-      const integrantesFinal =
-        integrantesProcesados.map(
-          (i) => ({
-            ...i,
-            trabajo_social_id:
-              nuevoRegistro.id
-          })
-        );
-
+      const integrantesFinal = [];
+      for (const integrante of integrantesProcesados) {
+        integrantesFinal.push(await prepararIntegrante({
+          ...integrante, trabajo_social_id: nuevoRegistro.id
+        }, t));
+      }
       await IntegranteGrupo.bulkCreate(
         integrantesFinal,
         {
@@ -778,5 +793,6 @@ const createTrabajoSocial = async ({
 };
 
 module.exports = {
-  createTrabajoSocial
+  createTrabajoSocial: datos => procesarSolicitud(datos, false),
+  revisarGrupo: datos => procesarSolicitud(datos, true)
 };

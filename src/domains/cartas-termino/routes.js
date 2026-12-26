@@ -16,11 +16,14 @@ const verificarRol = require(
   '../../../middlewares/verificarRol'
 );
 
+const verificarPermisoEstudiante = require('../../../middlewares/verificarPermisoEstudiante');
+
 const router = express.Router();
 
 // OBTENER DOCUMENTO DE CARTA DE TÉRMINO
 router.get(
   '/documento-termino/:id',
+  require('../trabajo-social/vigente'),
   obtenerDocumentoCartaTermino
 );
 
@@ -34,6 +37,7 @@ router.get(
     'gestor-udh',
     'programa-academico'
   ),
+  require('../trabajo-social/vigente'),
   getCartasGrupo
 );
 
@@ -50,6 +54,7 @@ router.patch(
   '/:id/solicitar-carta-termino',
   authMiddleware,
   verificarRol('alumno'),
+  verificarPermisoEstudiante,
   solicitarCartaTermino
 );
 

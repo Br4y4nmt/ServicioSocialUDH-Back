@@ -19,4 +19,5 @@ yarn-error.log*
 .env.production.local
 .env 
 node_modules 
-uploads 
+uploads
+/privado/

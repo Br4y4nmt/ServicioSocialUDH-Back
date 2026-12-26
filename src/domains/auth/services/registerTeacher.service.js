@@ -1,3 +1,5 @@
+const { validarProgramaDocente } = require('../../docentes/services/programaDocente');
+const { crearUsuarioConPerfil } = require('./crearUsuarioConPerfil');
 const {
     Usuario,
     Docentes,
@@ -17,6 +19,7 @@ const registerTeacher = async ({
         throw error;
     }
 
+    const facultadId = await validarProgramaDocente(programa_academico_id, facultad_id);
     const existente = await Usuario.findOne({
         where: { email }
     });
@@ -37,28 +40,20 @@ const registerTeacher = async ({
         throw error;
     }
 
-    const nuevoUsuario = await Usuario.create({
+    const { usuario, perfil: docente } = await crearUsuarioConPerfil({
         email,
         dni,
         whatsapp,
         rol_id: rolDocente.id_rol,
-        password: '',
         primera_vez: true
-    });
-
-    const nuevoDocente = await Docentes.create({
-        email,
-        dni,
-        celular: whatsapp,
-        facultad_id,
-        programa_academico_id,
-        id_usuario: nuevoUsuario.id_usuario
+    }, Docentes, {
+        programa_academico_id
     });
 
     return {
         message: 'Docente y usuario creados correctamente',
-        docente: nuevoDocente,
-        usuario: nuevoUsuario
+        docente: { ...Docentes.conContacto(docente, usuario), facultad_id: facultadId },
+        usuario
     };
 };
 

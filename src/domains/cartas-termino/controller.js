@@ -1,3 +1,4 @@
+const { enviarPdf } = require('../documentos/validaciones');
 const {
   getCartasGrupo: getCartasGrupoService,
 } = require('./services/getCartasGrupo.service');
@@ -88,13 +89,7 @@ const obtenerDocumentoCartaTermino = async (req, res) => {
         codigo: req.query.codigo,
       });
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader(
-      'Content-Disposition',
-      'inline; filename="carta_termino.pdf"'
-    );
-
-    return res.sendFile(rutaPDF);
+    return await enviarPdf(res, rutaPDF, 'carta_termino.pdf');
   } catch (error) {
     console.error(
       'Error al servir carta de término:',
@@ -117,7 +112,7 @@ const solicitarCartaTermino = async (
   try {
     const resultado =
       await solicitarCartaTerminoService(
-        req.params.id
+        req.params.id, req.user.id || req.user.id_usuario
       );
 
     return res.status(200).json(resultado);
@@ -141,8 +136,10 @@ const responderCartaTermino = async (
   res
 ) => {
   try {
+    if (req.body.solicitud_termino === 'aprobada') return aprobarCartaTermino(req, res);
     const resultado =
       await responderCartaTerminoService({
+        usuarioId: req.user?.id || req.user?.id_usuario,
         trabajoId: req.params.id,
         solicitudTermino:
           req.body.solicitud_termino,

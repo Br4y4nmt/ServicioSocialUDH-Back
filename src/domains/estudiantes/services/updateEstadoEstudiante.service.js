@@ -1,3 +1,4 @@
+const { incluirEstudiante, datosIntegrante } = require('../../integrantes/services/datosIntegrantes');
 const Estudiantes = require(
     '../../../../models/Estudiantes'
 );
@@ -32,11 +33,14 @@ const updateEstadoEstudiante = async ({
 
     if (idIntegrante) {
         const integrante =
-            await IntegranteGrupo.findByPk(
-                idIntegrante
-            );
+            await IntegranteGrupo.findByPk(idIntegrante, {
+                attributes: ['id_integrante', 'trabajo_social_id', 'estudiante_id', 'estado'],
+                include: [incluirEstudiante({ detalle: true })]
+            });
 
-        if (!integrante) {
+        if (!integrante || !await require('../../../../models/TrabajoSocialSeleccionado').findByPk(
+            integrante.trabajo_social_id, { attributes: ['id'] }
+        )) {
             const error = new Error(
                 'Integrante no encontrado'
             );
@@ -45,6 +49,7 @@ const updateEstadoEstudiante = async ({
             throw error;
         }
 
+        const { correo_institucional } = datosIntegrante(integrante);
         await integrante.update({
             estado: estadoFinal
         });
@@ -57,8 +62,7 @@ const updateEstadoEstudiante = async ({
                     integrante.id_integrante,
                 trabajo_social_id:
                     integrante.trabajo_social_id,
-                correo_institucional:
-                    integrante.correo_institucional,
+                correo_institucional,
                 estado:
                     integrante.estado
             }
@@ -67,9 +71,9 @@ const updateEstadoEstudiante = async ({
 
     if (idEstudiante) {
         const estudiante =
-            await Estudiantes.findByPk(
-                idEstudiante
-            );
+            await Estudiantes.findByPk(idEstudiante, {
+                attributes: ['id_estudiante', 'estado']
+            });
 
         if (!estudiante) {
             const error = new Error(

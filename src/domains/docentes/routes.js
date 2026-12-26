@@ -104,7 +104,7 @@ router.put(
     'gestor-udh',
     'programa-academico'
   ),
-  uploadFirma.single('firma_digital'),
+  uploadFirma,
   updatePerfilDocente
 );
 
@@ -126,7 +126,7 @@ router.put(
     'gestor-udh',
     'programa-academico'
   ),
-  uploadFirma.single('firma_digital'),
+  uploadFirma,
   updateCelularFirma
 );
 

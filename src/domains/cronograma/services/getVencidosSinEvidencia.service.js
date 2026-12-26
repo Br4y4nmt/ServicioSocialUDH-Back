@@ -1,3 +1,6 @@
+const { admiteHabilitacion } = require('./habilitacionExcepcional.service');
+const { plazosVigentes } = require('./plazosVigentes');
+const { plazoActual } = require('../utils/plazos');
 const { Op } = require('sequelize');
 
 const CronogramaActividades = require(
@@ -20,30 +23,19 @@ const Docentes = require(
   '../../../../models/Docentes'
 );
 
-const IntegranteGrupo = require(
-  '../../../../models/IntegranteGrupo'
-);
+const { agruparIntegrantes } = require('../../integrantes/services/datosIntegrantes');
 
-const getVencidosSinEvidencia = async () => {
+const getVencidosSinEvidencia = async (incluirCorrecciones = false) => {
   const ahora = new Date();
 
-  const actividadesSinEvidencia =
-    await CronogramaActividades.findAll({
-      where: {
-        [Op.and]: [
-          {
-            [Op.or]: [
-              { evidencia: null },
-              { evidencia: '' },
-            ],
-          },
-          {
-            fecha_fin_primero: {
-              [Op.ne]: null,
-            },
-          },
-        ],
-      },
+  const pendientes = [{
+    [Op.or]: [{ evidencia: null }, { evidencia: '' }],
+    fecha_fin_primero: { [Op.ne]: null },
+  }];
+  if (incluirCorrecciones) pendientes.push({ estado: 'observado', fecha_limite_reenvio: { [Op.ne]: null } });
+
+  const actividades = await CronogramaActividades.findAll({
+      where: { [Op.or]: pendientes },
       attributes: [
         'id',
         'trabajo_social_id',
@@ -51,6 +43,7 @@ const getVencidosSinEvidencia = async () => {
         'fecha',
         'fecha_fin',
         'fecha_fin_primero',
+        'plazos_evidencia',
         'estado',
         'evidencia',
         'correccion_habilitada',
@@ -60,64 +53,12 @@ const getVencidosSinEvidencia = async () => {
     });
 
   const actividadesVencidas =
-    actividadesSinEvidencia
-      .map((actividad) => {
-        const item = actividad.get({
-          plain: true,
-        });
+    (await plazosVigentes(actividades))
+      .map((item) => {
 
-        let fechaLimite = null;
-        let tipoPlazo = 'normal';
-
-        if (
-          item.estado === 'observado' &&
-          item.correccion_habilitada === true &&
-          item.fecha_limite_reenvio
-        ) {
-          tipoPlazo = 'reenvio';
-
-          fechaLimite = new Date(
-            item.fecha_limite_reenvio
-          );
-        } else if (item.fecha_fin_primero) {
-          const fechaBase = new Date(
-            item.fecha_fin_primero
-          );
-
-          if (
-            !Number.isNaN(
-              fechaBase.getTime()
-            )
-          ) {
-            fechaLimite = new Date(
-              fechaBase
-            );
-
-            fechaLimite.setDate(
-              fechaLimite.getDate() + 10
-            );
-
-            fechaLimite.setHours(
-              23,
-              59,
-              59,
-              999
-            );
-          }
-        }
-
-        if (
-          !fechaLimite ||
-          Number.isNaN(
-            fechaLimite.getTime()
-          )
-        ) {
-          return null;
-        }
-
-        if (ahora <= fechaLimite) {
-          return null;
-        }
+        const plazo = plazoActual(item, ahora);
+        if (!admiteHabilitacion(item, plazo)) return null;
+        const { limite: fechaLimite, tipo: tipoPlazo } = plazo;
 
         return {
           id: item.id,
@@ -146,7 +87,7 @@ const getVencidosSinEvidencia = async () => {
           estado_plazo:
             'vencido',
           estado_evidencia:
-            'no_enviado',
+            item.estado === 'observado' ? 'observado' : 'no_enviado',
         };
       })
       .filter(Boolean);
@@ -167,6 +108,9 @@ const getVencidosSinEvidencia = async () => {
   const trabajos =
     await TrabajoSocialSeleccionado.findAll({
       where: {
+        estado_plan_labor_social: 'aceptado',
+        conformidad_plan_social: 'aceptado',
+        solicitud_termino: { [Op.notIn]: ['solicitada', 'aprobada'] },
         id: {
           [Op.in]: trabajosIds,
         },
@@ -216,56 +160,7 @@ const getVencidosSinEvidencia = async () => {
         (trabajo) => trabajo.id
       );
 
-  let integrantes = [];
-
-  if (idsTrabajosGrupales.length > 0) {
-    integrantes =
-      await IntegranteGrupo.findAll({
-        where: {
-          trabajo_social_id: {
-            [Op.in]:
-              idsTrabajosGrupales,
-          },
-        },
-        order: [
-          [
-            'trabajo_social_id',
-            'ASC',
-          ],
-          [
-            'id_integrante',
-            'ASC',
-          ],
-        ],
-      });
-  }
-
-  const integrantesPorTrabajo = {};
-
-  integrantes.forEach(
-    (integrante) => {
-      const item = integrante.get({
-        plain: true,
-      });
-
-      const trabajoId =
-        item.trabajo_social_id;
-
-      if (
-        !integrantesPorTrabajo[
-          trabajoId
-        ]
-      ) {
-        integrantesPorTrabajo[
-          trabajoId
-        ] = [];
-      }
-
-      integrantesPorTrabajo[
-        trabajoId
-      ].push(item);
-    }
-  );
+  const integrantesPorTrabajo = await agruparIntegrantes(idsTrabajosGrupales);
 
   const actividadesPorTrabajo = {};
 

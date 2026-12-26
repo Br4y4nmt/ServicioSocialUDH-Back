@@ -21,41 +21,12 @@ IntegranteGrupo.init(
       onDelete: 'CASCADE'
     },
 
-    nombre_completo: {
-      type: DataTypes.STRING(150),
-      allowNull: false
-    },
-
-    dni: {
-      type: DataTypes.STRING(8),
+    estudiante_id: {
+      type: DataTypes.INTEGER,
       allowNull: false,
-      validate: {
-        len: [8, 8],
-        isNumeric: true
-      }
-    },
-
-    facultad: {
-      type: DataTypes.STRING(150),
-      allowNull: false
-    },
-
-    programa_academico: {
-      type: DataTypes.STRING(200),
-      allowNull: false
-    },
-
-    codigo: {
-      type: DataTypes.STRING(20),
-      allowNull: false
-    },
-
-    correo_institucional: {
-      type: DataTypes.STRING(150),
-      allowNull: false,
-      validate: {
-        isEmail: true
-      }
+      references: { model: 'estudiantes', key: 'id_estudiante' },
+      onDelete: 'RESTRICT',
+      onUpdate: 'CASCADE'
     },
 
     estado: {
@@ -68,7 +39,12 @@ IntegranteGrupo.init(
     sequelize,
     modelName: 'IntegranteGrupo',
     tableName: 'integrantes_grupo',
-    timestamps: true
+    timestamps: true,
+    indexes: [{
+      name: 'uq_integrantes_trabajo_estudiante',
+      unique: true,
+      fields: ['trabajo_social_id', 'estudiante_id']
+    }]
   }
 );
 

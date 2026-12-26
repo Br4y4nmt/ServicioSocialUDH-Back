@@ -1,3 +1,4 @@
+const { verificarLectura } = require('./permisosPlan');
 const TrabajoSocialSeleccionado = require(
   '../../../../models/TrabajoSocialSeleccionado'
 );
@@ -15,6 +16,7 @@ const crearError = (status, message) => {
 const getObservacionPlan = async ({
   trabajoId,
   contexto,
+  user,
 }) => {
   if (!['rechazo', 'conformidad'].includes(contexto)) {
     throw crearError(
@@ -23,21 +25,11 @@ const getObservacionPlan = async ({
     );
   }
 
+  const trabajo = await TrabajoSocialSeleccionado.findByPk(trabajoId);
+  if (!trabajo) throw crearError(404, 'Trabajo social no encontrado.');
+  await verificarLectura(trabajo, user);
   let tipo;
-
   if (contexto === 'rechazo') {
-    const trabajo =
-      await TrabajoSocialSeleccionado.findByPk(
-        trabajoId
-      );
-
-    if (!trabajo) {
-      throw crearError(
-        404,
-        'Trabajo social no encontrado.'
-      );
-    }
-
     if (
       trabajo.estado_plan_labor_social !==
       'rechazado'
@@ -59,7 +51,7 @@ const getObservacionPlan = async ({
         trabajo_id: trabajoId,
         tipo,
       },
-      order: [['createdAt', 'DESC']],
+      order: [['createdAt', 'DESC'], ['id', 'DESC']],
     });
 
   if (!observacion) {

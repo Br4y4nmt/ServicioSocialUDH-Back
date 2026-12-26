@@ -1,6 +1,8 @@
 const express = require('express');
 
 const {
+    consultarMiGrupo,
+    cambiarModalidad,
     getIntegrantesByTrabajo,
     getIntegrantesEstudianteActual,
     agregarIntegrantePorCodigo,
@@ -16,6 +18,10 @@ const verificarRol = require(
 );
 
 const router = express.Router();
+
+router.get('/gestor/retiros', authMiddleware, verificarRol('gestor-udh'), require('./services/historialRetiros'));
+
+router.get('/mi-grupo', authMiddleware, verificarRol('alumno'), consultarMiGrupo);
 
 router.get(
     '/estudiante/actual',
@@ -37,6 +43,13 @@ router.post(
     agregarIntegrantePorCodigo
 );
 
+router.patch(
+    '/gestor/:trabajoId/modalidad',
+    authMiddleware,
+    verificarRol('gestor-udh'),
+    cambiarModalidad
+);
+
 router.delete(
     '/:trabajoId/:integranteId',
     authMiddleware,
@@ -54,6 +67,7 @@ router.get(
         'docente supervisor',
         'gestor-udh'
     ),
+    require('../trabajo-social/vigente'),
     getIntegrantesByTrabajo
 );
 

@@ -1,3 +1,4 @@
+const { agruparIntegrantes } = require('../../integrantes/services/datosIntegrantes');
 const { Op } = require('sequelize');
 
 const TrabajoSocialSeleccionado = require(
@@ -8,19 +9,9 @@ const Estudiantes = require(
   '../../../../models/Estudiantes'
 );
 
-const ProgramasAcademicos = require(
-  '../../../../models/ProgramasAcademicos'
-);
+const { programaConFacultad, perfilAcademico } = require('./programaConFacultad');
 
-const Facultades = require(
-  '../../../../models/Facultades'
-);
-
-const IntegranteGrupo = require(
-  '../../../../models/IntegranteGrupo'
-);
-
-const getEstudiantesFinalizados = async () => {
+const getEstudiantesFinalizados = async ({ incluirCelular = false } = {}) => {
   const rows =
     await TrabajoSocialSeleccionado.findAll({
       where: {
@@ -37,31 +28,14 @@ const getEstudiantesFinalizados = async () => {
             'id_estudiante',
             'id_usuario',
             'nombre_estudiante',
-            'dni',
-            'email',
             'codigo',
-            'celular',
             'sede',
             'modalidad',
             'estado',
           ],
           include: [
-            {
-              model: ProgramasAcademicos,
-              as: 'programa',
-              attributes: [
-                'id_programa',
-                'nombre_programa',
-              ],
-            },
-            {
-              model: Facultades,
-              as: 'facultad',
-              attributes: [
-                'id_facultad',
-                'nombre_facultad',
-              ],
-            },
+            { association: 'Usuario', attributes: ['dni', 'email', 'whatsapp'], required: true },
+            programaConFacultad(),
           ],
         },
       ],
@@ -77,8 +51,9 @@ const getEstudiantesFinalizados = async () => {
       order: [['createdAt', 'DESC']],
     });
 
-  const data = await Promise.all(
-    rows.map(async (row) => {
+  const ids = rows.filter(row => row.tipo_servicio_social === 'grupal').map(row => row.id);
+  const grupos = await agruparIntegrantes(ids, { incluirCelular });
+  const data = rows.map((row) => {
       const item = row.get({
         plain: true,
       });
@@ -104,46 +79,15 @@ const getEstudiantesFinalizados = async () => {
           .toLowerCase() === 'grupal';
 
       if (esGrupal) {
-        const integrantesDB =
-          await IntegranteGrupo.findAll({
-            where: {
-              trabajo_social_id: item.id,
-            },
-            attributes: [
-              'id_integrante',
-              'trabajo_social_id',
-              'correo_institucional',
-              'codigo',
-              'nombre_completo',
-              'dni',
-              'facultad',
-              'programa_academico',
-              'estado',
-              'createdAt',
-              'updatedAt',
-            ],
-            order: [
-              ['id_integrante', 'ASC'],
-            ],
-          });
-
+        const integrantes = grupos[item.id] || [];
         trabajo.integrantes_grupo =
-          integrantesDB.map((integrante) => {
-            const plain = integrante.get({
-              plain: true,
-            });
+          integrantes.map((plain) => {
 
             const correo = (
               plain.correo_institucional || ''
             ).trim();
 
-            const codigo =
-              plain.codigo ||
-              (
-                correo.includes('@')
-                  ? correo.split('@')[0]
-                  : null
-              );
+            const codigo = plain.codigo;
 
             return {
               id_estudiante: null,
@@ -153,7 +97,7 @@ const getEstudiantesFinalizados = async () => {
               dni: plain.dni || null,
               email: correo || null,
               codigo: codigo || null,
-              celular: null,
+              celular: plain.celular || null,
               sede: null,
               modalidad: null,
               estado:
@@ -190,12 +134,12 @@ const getEstudiantesFinalizados = async () => {
           });
       }
 
+      const { Usuario: cuenta, ...perfil } = item.Estudiante;
       return {
-        estudiante: item.Estudiante,
+        estudiante: { ...perfilAcademico(perfil), dni: cuenta.dni, email: cuenta.email, celular: cuenta.whatsapp },
         trabajo,
       };
-    })
-  );
+    });
 
   return {
     total: data.length,

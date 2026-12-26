@@ -1,59 +1,23 @@
-const { Op } = require('sequelize');
-const Usuarios = require('../../../../models/Usuario');
-const ProgramasAcademicos = require('../../../../models/ProgramasAcademicos');
+const { Usuario, ProgramasAcademicos } = require('../../../../models');
+const { ROL_PROGRAMA, validarCorreo, guardarPrograma, errorPrograma } = require('./cuentaPrograma');
 
-const updatePrograma = async (
-    id_programa,
-    {
-        nombre_programa,
-        id_facultad,
-        email
-    }
-) => {
-    const programa = await ProgramasAcademicos.findByPk(id_programa);
+async function updatePrograma(id_programa, { nombre_programa, id_facultad, email }) {
+    return guardarPrograma(async transaction => {
+        const opciones = { transaction, lock: transaction.LOCK.UPDATE };
+        const programa = await ProgramasAcademicos.findByPk(id_programa, opciones);
+        if (!programa) throw errorPrograma(404, 'Programa académico no encontrado');
 
-    if (!programa) {
-        const error = new Error('Programa académico no encontrado');
-        error.statusCode = 404;
-        throw error;
-    }
-
-    if (email) {
-        const usuarioExistente = await Usuarios.findOne({
-            where: {
-                email,
-                id_usuario: {
-                    [Op.ne]: programa.usuario_id
-                }
+        if (email != null && (email !== '' || programa.usuario_id)) {
+            const correo = validarCorreo(email);
+            const usuario = await Usuario.findByPk(programa.usuario_id, opciones);
+            if (!usuario || usuario.rol_id !== ROL_PROGRAMA) {
+                throw errorPrograma(409, 'Este programa necesita una cuenta propia para registrar su correo.');
             }
-        });
-
-        if (usuarioExistente) {
-            const error = new Error('El correo ya está registrado por otro usuario.');
-            error.statusCode = 409;
-            throw error;
+            await usuario.update({ email: correo }, { transaction });
         }
-    }
-
-    await programa.update({
-        nombre_programa,
-        id_facultad,
-        email
+        await programa.update({ nombre_programa, id_facultad }, { transaction });
+        return { message: 'Programa académico actualizado correctamente' };
     });
+}
 
-    if (programa.usuario_id && email) {
-        const usuario = await Usuarios.findByPk(programa.usuario_id);
-
-        if (usuario) {
-            await usuario.update({ email });
-        }
-    }
-
-    return {
-        message: 'Programa y usuario actualizados correctamente'
-    };
-};
-
-module.exports = {
-    updatePrograma
-};
+module.exports = { updatePrograma };

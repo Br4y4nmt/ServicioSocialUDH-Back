@@ -110,7 +110,7 @@ const corregirPlan = async (req, res) => {
   try {
     const resultado =
       await corregirPlanService(
-        req.params.id
+        req.params.id, req.user.id
       );
 
     return res.status(200).json(resultado);
@@ -138,6 +138,7 @@ const getObservacionPlan = async (
       await getObservacionPlanService({
         trabajoId: req.params.trabajoId,
         contexto: req.query.contexto,
+        user: req.user,
       });
 
     return res.status(200).json(resultado);

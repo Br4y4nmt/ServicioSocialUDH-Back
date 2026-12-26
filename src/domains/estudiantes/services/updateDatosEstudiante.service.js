@@ -7,16 +7,19 @@ const Usuario = require(
 );
 
 const updateDatosEstudiante = async ({
+    esAlumno,
     usuarioId,
     celular,
     sede,
     modalidad
-}) => {
+}) => Usuario.sequelize.transaction(async transaction => {
+    const usuario = await Usuario.findByPk(usuarioId, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!usuario) throw Object.assign(new Error('Usuario no encontrado'), { statusCode: 404 });
     const estudiante =
         await Estudiantes.findOne({
             where: {
                 id_usuario: usuarioId
-            }
+            }, attributes: ['id_estudiante', 'sede', 'modalidad'], transaction, lock: transaction.LOCK.UPDATE
         });
 
     if (!estudiante) {
@@ -55,11 +58,21 @@ const updateDatosEstudiante = async ({
         throw error;
     }
 
+    if (celular !== undefined && !/^\d{9}$/.test(String(celular))) {
+        throw Object.assign(new Error('Ingresa un número de WhatsApp de 9 dígitos.'), { statusCode: 400 });
+    }
+    if (esAlumno && await require('../../integrantes/services/miGrupo.service').buscarMembresia(usuarioId, transaction)) {
+        if (!usuario.primera_vez && usuario.whatsapp) {
+            throw Object.assign(new Error('El perfil del integrante ya está completo.'), { statusCode: 403 });
+        }
+        if (!celular || !sede || !modalidad) {
+            throw Object.assign(new Error('Completa WhatsApp, sede y modalidad.'), { statusCode: 400 });
+        }
+    }
     const camposActualizados = {};
 
     if (celular) {
-        camposActualizados.celular =
-            celular;
+        usuario.whatsapp = String(celular);
     }
 
     if (sede !== undefined) {
@@ -72,33 +85,18 @@ const updateDatosEstudiante = async ({
             modalidad.toUpperCase();
     }
 
-    await estudiante.update(
-        camposActualizados
-    );
-
-    const usuario =
-        await Usuario.findByPk(
-            usuarioId
-        );
-
-    if (
-        usuario &&
-        usuario.primera_vez === true
-    ) {
-        usuario.primera_vez = false;
-
-        await usuario.save({
-            fields: [
-                'primera_vez'
-            ]
-        });
+    if (Object.keys(camposActualizados).length) {
+        await estudiante.update(camposActualizados, { transaction });
     }
-
+    if (esAlumno && usuario.whatsapp && estudiante.sede && estudiante.modalidad) {
+        usuario.primera_vez = false;
+    }
+    await usuario.save({ fields: ['whatsapp', 'primera_vez'], transaction });
     return {
         message:
             'Datos actualizados correctamente'
     };
-};
+});
 
 module.exports = {
     updateDatosEstudiante

@@ -1,9 +1,7 @@
+const { incluirEstudiante, datosIntegrante } = require('./datosIntegrantes');
+const { getTrabajoSocialByUsuario } = require('../../trabajo-social/services/getTrabajoSocialByUsuario.service');
 const IntegranteGrupo = require(
     '../../../../models/IntegranteGrupo'
-);
-
-const TrabajoSocialSeleccionado = require(
-    '../../../../models/TrabajoSocialSeleccionado'
 );
 
 const getIntegrantesEstudianteActual = async (
@@ -18,12 +16,7 @@ const getIntegrantesEstudianteActual = async (
         throw error;
     }
 
-    const trabajo =
-        await TrabajoSocialSeleccionado.findOne({
-            where: {
-                usuario_id: usuarioId
-            }
-        });
+    const trabajo = await getTrabajoSocialByUsuario(usuarioId);
 
     if (!trabajo) {
         return {
@@ -38,20 +31,12 @@ const getIntegrantesEstudianteActual = async (
             where: {
                 trabajo_social_id: trabajo.id
             },
-            attributes: [
-                'id_integrante',
-                'nombre_completo',
-                'codigo',
-                'dni',
-                'facultad',
-                'programa_academico',
-                'correo_institucional',
-                'estado'
-            ]
+            include: [incluirEstudiante({ detalle: true })],
+            attributes: ['estudiante_id', 'id_integrante', 'estado']
         });
 
     return {
-        integrantes,
+        integrantes: integrantes.map(datosIntegrante),
         message:
             integrantes.length === 0
                 ? 'Aún no tienes integrantes registrados.'

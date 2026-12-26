@@ -1,4 +1,8 @@
-const { Op } = require('sequelize');
+const { incluirEstudiante, datosIntegrante } = require('./datosIntegrantes');
+const { validarCupo, TOPE } = require('../../labores/services/limites.service');
+const sequelize = require('../../../../config/database');
+const { bloquearTrabajo, errorOperacion } = require('./bloquearTrabajo');
+const { prepararIntegrante } = require('./cuentaIntegrante.service');
 
 const IntegranteGrupo = require(
     '../../../../models/IntegranteGrupo'
@@ -20,15 +24,15 @@ const {
 
 const agregarIntegrantePorCodigo = async ({
     trabajoSocialId,
-    codigo
+    codigo,
+    codigos,
+    convertirGrupal = false
 }) => {
     const idTrabajo = Number(
         trabajoSocialId
     );
 
-    const codigoLimpio = String(
-        codigo || ''
-    ).trim();
+    const lista = convertirGrupal && codigos !== undefined ? codigos : [codigo];
 
     if (
         !Number.isInteger(idTrabajo) ||
@@ -42,17 +46,11 @@ const agregarIntegrantePorCodigo = async ({
         throw error;
     }
 
-    if (
-        !codigoLimpio ||
-        !/^\d+$/.test(codigoLimpio)
-    ) {
-        const error = new Error(
-            'Código universitario inválido'
-        );
-
-        error.statusCode = 400;
-        throw error;
+    if (!Array.isArray(lista) || !lista.length || lista.length >= TOPE ||
+        lista.some(c => typeof c !== 'string' || !/^\d{10}$/.test(c))) {
+        throw errorOperacion(400, 'Ingresa códigos universitarios de 10 dígitos.');
     }
+    if (new Set(lista).size !== lista.length) throw errorOperacion(400, 'Hay códigos repetidos.');
 
     const trabajo =
         await TrabajoSocialSeleccionado.findByPk(
@@ -96,10 +94,8 @@ const agregarIntegrantePorCodigo = async ({
         await Usuario.findByPk(
             trabajo.usuario_id,
             {
-                attributes: [
-                    'id_usuario',
-                    'email'
-                ]
+                attributes: ['id_usuario', 'email'],
+                include: [{ association: 'perfilEstudiante', attributes: ['codigo'] }]
             }
         );
 
@@ -118,10 +114,7 @@ const agregarIntegrantePorCodigo = async ({
         .trim()
         .toLowerCase();
 
-    const codigoPrincipal =
-        correoPrincipal.includes('@')
-            ? correoPrincipal.split('@')[0]
-            : '';
+    const codigoPrincipal = usuarioPrincipal.perfilEstudiante?.codigo;
 
     if (!codigoPrincipal) {
         const error = new Error(
@@ -132,6 +125,54 @@ const agregarIntegrantePorCodigo = async ({
         throw error;
     }
 
+    if (convertirGrupal) await validarCupo(trabajo.labor_social_id, lista.length + 1);
+    const alumnos = await Promise.all(lista.map(c => consultarAlumno(c, codigoPrincipal, correoPrincipal)));
+
+    // La consulta externa ya terminó. Validar otra vez bajo bloqueo antes de escribir.
+    const integrantes = await sequelize.transaction({ isolationLevel: 'READ COMMITTED' }, async transaction => {
+        const actual = await bloquearTrabajo(idTrabajo, convertirGrupal ? 'individual' : 'grupal', transaction);
+        if (actual.usuario_id !== trabajo.usuario_id) {
+            throw errorOperacion(409, 'El responsable cambió. Actualiza la lista de trabajos.');
+        }
+        const cantidad = await IntegranteGrupo.count({
+            where: { trabajo_social_id: idTrabajo }, transaction
+        });
+        if (convertirGrupal && cantidad) {
+            throw errorOperacion(409, 'El trabajo individual ya tiene integrantes asociados. Revisa el registro.');
+        }
+        await validarCupo(actual.labor_social_id, 1 + cantidad + alumnos.length, transaction, null, convertirGrupal);
+        const nuevos = [];
+        for (const alumno of alumnos) {
+            const { codigoEstudiante, correoInstitucional, datos } = alumno;
+            const registro = await prepararIntegrante({
+                trabajo_social_id: idTrabajo,
+                correo_institucional: correoInstitucional,
+                nombre_completo: datos.nombre_completo,
+                codigo: codigoEstudiante,
+                dni: datos.dni,
+                facultad: datos.facultad,
+                programa_academico: datos.programa
+            }, transaction);
+            const fila = await IntegranteGrupo.create(registro, { transaction });
+            nuevos.push(fila.id_integrante);
+        }
+        if (convertirGrupal) {
+            await actual.update({ tipo_servicio_social: 'grupal' }, { transaction });
+        }
+        const filas = await IntegranteGrupo.findAll({
+            where: { id_integrante: nuevos }, include: [incluirEstudiante({ detalle: true })],
+            order: [['id_integrante', 'ASC']], transaction
+        });
+        return filas.map(datosIntegrante);
+    });
+    return {
+        message: convertirGrupal ? 'Trabajo cambiado a grupal.' : 'Integrante agregado correctamente',
+        integrante: integrantes[0],
+        integrantes
+    };
+};
+
+async function consultarAlumno(codigoLimpio, codigoPrincipal, correoPrincipal) {
     if (codigoLimpio === codigoPrincipal) {
         const error = new Error(
             'El estudiante principal no puede ser agregado como integrante de su propio grupo'
@@ -178,77 +219,15 @@ const agregarIntegrantePorCodigo = async ({
         throw error;
     }
 
-    const existente =
-        await IntegranteGrupo.findOne({
-            where: {
-                trabajo_social_id:
-                    idTrabajo,
-                [Op.or]: [
-                    {
-                        codigo:
-                            codigoEstudiante
-                    },
-                    {
-                        correo_institucional:
-                            correoInstitucional
-                    }
-                ]
-            }
-        });
-
-    if (existente) {
-        const error = new Error(
-            'El estudiante ya pertenece a este grupo'
-        );
-
-        error.statusCode = 409;
-        throw error;
+    if (correoInstitucional === correoPrincipal) {
+        throw errorOperacion(409, 'El responsable no puede ser integrante de su propio grupo.');
+    }
+    if (codigoEstudiante !== codigoLimpio || !datos.nombre_completo || !datos.dni ||
+        !datos.facultad || !datos.programa) {
+        throw errorOperacion(422, 'Los datos académicos del estudiante están incompletos o no coinciden.');
     }
 
-    const integrante =
-        await IntegranteGrupo.create({
-            trabajo_social_id:
-                idTrabajo,
-            correo_institucional:
-                correoInstitucional,
-            nombre_completo:
-                datos.nombre_completo,
-            codigo:
-                codigoEstudiante,
-            dni:
-                datos.dni,
-            facultad:
-                datos.facultad,
-            programa_academico:
-                datos.programa
-        });
+    return { codigoEstudiante, correoInstitucional, datos };
+}
 
-    return {
-        message:
-            'Integrante agregado correctamente',
-        integrante: {
-            id_integrante:
-                integrante.id_integrante,
-            trabajo_social_id:
-                integrante.trabajo_social_id,
-            nombre_completo:
-                integrante.nombre_completo,
-            codigo:
-                integrante.codigo,
-            dni:
-                integrante.dni,
-            facultad:
-                integrante.facultad,
-            programa_academico:
-                integrante.programa_academico,
-            correo_institucional:
-                integrante.correo_institucional,
-            estado:
-                integrante.estado
-        }
-    };
-};
-
-module.exports = {
-    agregarIntegrantePorCodigo
-};
+module.exports = { agregarIntegrantePorCodigo };

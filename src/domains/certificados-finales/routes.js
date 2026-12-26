@@ -26,6 +26,7 @@ router.get(
     'gestor-udh',
     'programa-academico'
   ),
+  require('../trabajo-social/vigente'),
   getCertificadosGrupo
 );
 
@@ -40,6 +41,7 @@ router.post(
 // OBTENER DOCUMENTO PDF DEL CERTIFICADO FINAL
 router.get(
   '/documento-certificado-final/:id',
+  require('../trabajo-social/vigente'),
   obtenerDocumentoCertificadoFinal
 );
 

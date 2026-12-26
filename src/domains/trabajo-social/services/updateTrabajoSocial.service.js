@@ -1,13 +1,11 @@
-const fs = require('fs');
-const path = require('path');
+const { verificarSupervisor, validarTransicion } = require('../../plan/services/permisosPlan');
+const { archivar } = require('../../plan/services/planObservado');
 
 const TrabajoSocialSeleccionado = require(
   '../../../../models/TrabajoSocialSeleccionado'
 );
 
-const IntegranteGrupo = require(
-  '../../../../models/IntegranteGrupo'
-);
+const { declinarTrabajoSocial } = require('./declinarTrabajoSocial.service');
 
 const ObservacionTrabajoSocial = require(
   '../../../../models/ObservacionTrabajoSocial'
@@ -18,8 +16,18 @@ const updateTrabajoSocial = async ({
   estadoPlanLaborSocial,
   conformidadPlanSocial,
   observacion,
-  usuarioId
+  usuarioId,
+  rol
 }) => {
+  if (estadoPlanLaborSocial === 'rechazado') {
+    if (conformidadPlanSocial) {
+      throw Object.assign(new Error('La solicitud y la conformidad se revisan por separado.'), { status: 400 });
+    }
+    return declinarTrabajoSocial({ trabajoId: id, observacion, nuevoEstado: estadoPlanLaborSocial, usuarioId, rol });
+  }
+  if (estadoPlanLaborSocial === 'aceptado') {
+    throw Object.assign(new Error('Usa la aceptación de la designación para generar las cartas.'), { status: 409 });
+  }
   const estadosValidos = [
     'pendiente',
     'aceptado',
@@ -83,6 +91,9 @@ const updateTrabajoSocial = async ({
     throw error;
   }
 
+  if (trabajoSocial.estado_plan_labor_social === 'rechazado') {
+    throw Object.assign(new Error('Una solicitud rechazada es histórica. Registra una nueva solicitud.'), { status: 409 });
+  }
   const camposActualizar = {};
 
   if (estadoPlanLaborSocial) {
@@ -95,73 +106,31 @@ const updateTrabajoSocial = async ({
       conformidadPlanSocial;
   }
 
-  const debeEliminarIntegrantes =
-    trabajoSocial.tipo_servicio_social ===
-      'grupal' &&
-    estadoPlanLaborSocial ===
-      'rechazado';
-
-  if (debeEliminarIntegrantes) {
-    await IntegranteGrupo.destroy({
-      where: {
-        trabajo_social_id:
-          trabajoSocial.id
-      }
-    });
+  const observar = conformidadPlanSocial === 'rechazado';
+  const motivo = String(observacion || '').trim();
+  if (observar && !motivo) {
+    throw Object.assign(new Error('Escribe la observación para que el estudiante pueda corregir el plan.'), { status: 400 });
   }
 
-  if (
-    conformidadPlanSocial ===
-      'rechazado' &&
-    trabajoSocial.archivo_plan_social
-  ) {
-    const rutaArchivo = path.join(
-      __dirname,
-      '..',
-      '..',
-      '..',
-      '..',
-      'uploads',
-      'planes_labor_social',
-      trabajoSocial.archivo_plan_social
-    );
-
-    try {
-      if (fs.existsSync(rutaArchivo)) {
-        await fs.promises.unlink(
-          rutaArchivo
-        );
-      }
-
-      camposActualizar.archivo_plan_social =
-        null;
-    } catch (error) {
-      console.error(
-        '⚠️ Error al eliminar archivo del plan social:',
-        error
-      );
+  await TrabajoSocialSeleccionado.sequelize.transaction(async transaction => {
+    await trabajoSocial.reload({ transaction, lock: transaction.LOCK.UPDATE });
+    await verificarSupervisor(trabajoSocial, rol, usuarioId, transaction);
+    if (conformidadPlanSocial) validarTransicion(trabajoSocial, conformidadPlanSocial);
+    if (trabajoSocial.estado_plan_labor_social === 'rechazado' ||
+        (estadoPlanLaborSocial && (conformidadPlanSocial || trabajoSocial.conformidad_plan_social))) {
+      throw Object.assign(new Error('El estado cambió. Actualiza la lista.'), { status: 409 });
     }
-  }
-
-  await trabajoSocial.update(
-    camposActualizar
-  );
-
-  if (
-    observacion &&
-    String(observacion).trim()
-  ) {
-    await ObservacionTrabajoSocial.create({
-      trabajo_id:
-        trabajoSocial.id,
-      usuario_id:
-        usuarioId,
-      tipo:
-        'conformidad',
-      observacion:
-        String(observacion).trim()
-    });
-  }
+    if (motivo) {
+      const nota = await ObservacionTrabajoSocial.create({
+        trabajo_id: trabajoSocial.id, usuario_id: usuarioId, tipo: 'conformidad', observacion: motivo,
+      }, { transaction });
+      if (observar) {
+        await archivar(trabajoSocial, nota, transaction);
+        camposActualizar.archivo_plan_social = null;
+      }
+    }
+    await trabajoSocial.update(camposActualizar, { transaction });
+  });
 
   return {
     message:

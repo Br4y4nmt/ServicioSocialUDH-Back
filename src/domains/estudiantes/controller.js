@@ -73,9 +73,13 @@ const updateDatosEstudiante = async (
     req,
     res
 ) => {
+    if (req.userRole === 'alumno' && Number(req.params.usuario_id) !== Number(req.user.id)) {
+        return res.status(403).json({ message: 'Solo puedes completar tu propio perfil.' });
+    }
     try {
         const resultado =
             await updateDatosEstudianteService({
+                  esAlumno: req.userRole === 'alumno',
                 usuarioId:
                     req.params.usuario_id,
                 celular:
@@ -188,7 +192,7 @@ const getEstudiantesFinalizados = async (
 ) => {
   try {
     const resultado =
-      await getEstudiantesFinalizadosService();
+      await getEstudiantesFinalizadosService({ incluirCelular: req.userRole === 'gestor-udh' });
 
     return res.status(200).json(resultado);
   } catch (error) {

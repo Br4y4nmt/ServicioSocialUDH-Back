@@ -1,3 +1,7 @@
+const { bloqueo, version, historial } = require('./historialFechas');
+const Borrador = require('../../../../models/BorradorPlan');
+const { verificarSupervisor } = require('../../plan/services/permisosPlan');
+const { estadoVigente } = require('../../trabajo-social/services/vigencia');
 const TrabajoSocialSeleccionado = require(
   '../../../../models/TrabajoSocialSeleccionado'
 );
@@ -13,15 +17,22 @@ const crearError = (status, message) => {
 };
 
 const getFechasFinPrimero = async ({
-  usuarioId,
+  usuarioId, actor,
 }) => {
-  const trabajo =
+  let trabajo =
     await TrabajoSocialSeleccionado.findOne({
       where: {
+        ...estadoVigente(),
         usuario_id: usuarioId,
       },
-      attributes: ['id'],
+      order: [['id', 'DESC']],
     });
+
+  if (!trabajo && actor?.rol === 'gestor-udh') {
+    const { buscarMembresia } = require('../../integrantes/services/miGrupo.service');
+    const grupo = await buscarMembresia(usuarioId);
+    if (grupo) trabajo = await TrabajoSocialSeleccionado.findByPk(grupo.id);
+  }
 
   if (!trabajo) {
     throw crearError(
@@ -30,6 +41,7 @@ const getFechasFinPrimero = async ({
     );
   }
 
+  await verificarSupervisor(trabajo, actor?.rol, actor?.id || actor?.id_usuario);
   const cronogramas =
     await CronogramaActividades.findAll({
       where: {
@@ -37,10 +49,12 @@ const getFechasFinPrimero = async ({
       },
       attributes: [
         'id',
-        'actividad',
-        'fecha_fin_primero',
+        'actividad', 'justificacion', 'resultados',
+        'horas',
+        'fecha',
+        'fecha_fin_primero', 'plazos_evidencia', 'evidencia', 'fecha_fin', 'estado', 'fecha_observacion',
       ],
-      order: [['fecha_fin_primero', 'ASC']],
+      order: [['fecha', 'ASC'], ['id', 'ASC']],
     });
 
   if (cronogramas.length === 0) {
@@ -50,10 +64,18 @@ const getFechasFinPrimero = async ({
     );
   }
 
+  const envio = await Borrador.findByPk(trabajo.id, { attributes: ['campos', 'archivo_convenio', 'version'] });
   return {
     message: 'Fechas obtenidas correctamente',
     total: cronogramas.length,
-    cronogramas,
+    ...(actor.rol === 'gestor-udh' && {
+      fechaPresentacion: envio?.campos?.fechaPresentacion, bloqueo: bloqueo(trabajo, envio),
+      modalidad: trabajo.tipo_servicio_social, trabajoId: trabajo.id, version: version(trabajo, envio), historial: await historial(trabajo.id),
+    }),
+    cronogramas: cronogramas.map(item => ({
+      id: item.id, actividad: item.actividad, justificacion: item.justificacion, resultados: item.resultados, fecha: item.fecha, fecha_fin_primero: item.fecha_fin_primero,
+      horas: item.horas, periodoEstimado: envio?.campos?.periodoEstimado, bloqueo: bloqueo(trabajo, envio, item),
+    })),
   };
 };
 

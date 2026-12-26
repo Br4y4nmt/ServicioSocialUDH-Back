@@ -1,4 +1,4 @@
-const fs = require('fs/promises');
+const buscarDocumentoMiembro = require('../../documentos/buscarDocumentoMiembro');
 const path = require('path');
 
 const TrabajoSocialSeleccionado = require(
@@ -22,12 +22,7 @@ const obtenerDocumentoCartaTermino = async ({
   let rutaPDF;
 
   if (codigo) {
-    const registro = await CartaTermino.findOne({
-      where: {
-        trabajo_id: trabajoId,
-        codigo_universitario: codigo,
-      },
-    });
+    const registro = await buscarDocumentoMiembro(CartaTermino, trabajoId, codigo);
 
     if (!registro?.nombre_archivo_pdf) {
       throw crearError(
@@ -56,15 +51,6 @@ const obtenerDocumentoCartaTermino = async ({
       __dirname,
       '../../../../uploads/cartas_termino',
       path.basename(trabajo.carta_termino_pdf)
-    );
-  }
-
-  try {
-    await fs.access(rutaPDF);
-  } catch {
-    throw crearError(
-      404,
-      'Archivo PDF no existe en el servidor'
     );
   }
 

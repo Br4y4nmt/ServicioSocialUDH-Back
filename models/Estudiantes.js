@@ -1,8 +1,19 @@
-const { Model, DataTypes } = require('sequelize');
+const { Model, DataTypes, col } = require('sequelize');
 const sequelize = require('../config/database');
 const ProgramasAcademicos = require('./ProgramasAcademicos');
-const Facultades = require('./Facultades');
-class Estudiantes extends Model {}
+class Estudiantes extends Model {
+  // Alias de la consulta conDatosUsuario. No son columnas del perfil académico.
+  get email() { return this.getDataValue('email'); }
+  get dni() { return this.getDataValue('dni'); }
+  get celular() { return this.getDataValue('celular'); }
+
+  static crearParaUsuario(usuario, datosAcademicos, transaction) {
+    return this.create({
+      ...datosAcademicos,
+      id_usuario: usuario.id_usuario
+    }, { transaction });
+  }
+}
 
 Estudiantes.init({
   id_estudiante: {
@@ -14,28 +25,10 @@ Estudiantes.init({
     type: DataTypes.STRING(255),
     allowNull: false,
   },
-  dni: {
-    type: DataTypes.STRING(8),
-    allowNull: false,
-    unique: true,
-  },
-  email: {
-    type: DataTypes.STRING(255),
-    allowNull: false,
-    unique: true,
-  },
   codigo: {
     type: DataTypes.STRING(20),
     allowNull: false,
     unique: true,
-  },
-  facultad_id: {
-    type: DataTypes.INTEGER,
-    allowNull: false,
-    references: {
-      model: Facultades,
-      key: 'id_facultad'
-    }
   },
   programa_academico_id: {
     type: DataTypes.INTEGER,
@@ -44,10 +37,6 @@ Estudiantes.init({
       model: ProgramasAcademicos,
       key: 'id_programa'
     }
-  },
-  celular: {
-    type: DataTypes.STRING(15),
-    allowNull: false,
   },
   sede: {
   type: DataTypes.ENUM('HUÁNUCO', 'LEONCIO PRADO'),
@@ -67,6 +56,7 @@ Estudiantes.init({
 },
   id_usuario: {
     type: DataTypes.INTEGER,
+    unique: true,
     allowNull: false,
     references: {
       model: 'usuario',
@@ -77,6 +67,19 @@ Estudiantes.init({
   sequelize,
   modelName: 'Estudiantes',
   tableName: 'estudiantes',
+  scopes: {
+    conDatosUsuario: {
+      // Mantener el contrato del perfil sin exponer otros campos de la cuenta.
+      attributes: {
+        include: [
+          [col('Usuario.email'), 'email'],
+          [col('Usuario.dni'), 'dni'],
+          [col('Usuario.whatsapp'), 'celular'],
+        ],
+      },
+      include: [{ association: 'Usuario', attributes: [], required: true }],
+    },
+  },
   timestamps: false,
 });
 

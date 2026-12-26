@@ -78,4 +78,16 @@ router.get(
     getSubidaPlanServicioSocialAlumno
 );
 
+const { auditarArchivos } = require('./services/auditarArchivos');
+
+router.get('/archivos', authMiddleware, verificarRol('gestor-udh'), async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    try {
+        res.json(await auditarArchivos());
+    } catch (error) {
+        console.error('Auditoría de archivos incompleta', error.original?.code || error.name);
+        res.status(503).json({ message: 'No se pudieron verificar todas las referencias. Reintenta el análisis.' });
+    }
+});
+
 module.exports = router;

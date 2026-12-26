@@ -12,6 +12,12 @@ TrabajoSocialSeleccionado.init({
     primaryKey: true,
     autoIncrement: true
   },
+  // Los expedientes históricos pueden quedar pendientes de regularización.
+  periodo_academico_id: {
+    type: DataTypes.INTEGER, allowNull: true,
+    references: { model: 'periodos_academicos', key: 'id' },
+    onDelete: 'RESTRICT', onUpdate: 'RESTRICT',
+  },
   usuario_id: {
     type: DataTypes.INTEGER,
     allowNull: false
@@ -32,6 +38,7 @@ TrabajoSocialSeleccionado.init({
     type: DataTypes.INTEGER,
     allowNull: false
   },
+  ultimo_avance: { type: DataTypes.DATE, allowNull: true },
   estado_plan_labor_social: {
     type: DataTypes.ENUM('pendiente', 'aceptado', 'rechazado'),
     defaultValue: 'pendiente'
@@ -83,6 +90,8 @@ carta_termino_pdf: {
   sequelize,
   modelName: 'TrabajoSocialSeleccionado',
   tableName: 'trabajo_social_seleccionado',
+  paranoid: true,
+  deletedAt: 'anulado_en',
   timestamps: true
 });
 

@@ -44,6 +44,17 @@ router.get(
     getLaboresByLinea
 );
 
+router.get('/:id_labores/limites', authMiddleware, verificarRol('gestor-udh'), async (req, res, next) => {
+    try {
+        const { limitesLabor } = require('./services/limites.service');
+        res.set('Cache-Control', 'no-store').json(await limitesLabor(req.params.id_labores));
+    } catch (error) {
+        next(error);
+    }
+});
+
+router.patch('/:id_labores/limites', authMiddleware, verificarRol('gestor-udh'), updateLabor);
+
 router.put(
     '/:id_labores',
     authMiddleware,

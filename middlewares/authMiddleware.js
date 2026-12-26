@@ -13,7 +13,6 @@ const authMiddleware = (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded;
     req.userRole = decoded.rol;
-    next();
   } catch (error) {
     console.error('Token inválido:', error);
 
@@ -23,6 +22,8 @@ const authMiddleware = (req, res, next) => {
 
     return res.status(403).json({ message: 'Token inválido' });
   }
+
+  next();
 };
 
 module.exports = authMiddleware;

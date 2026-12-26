@@ -1,40 +1,13 @@
-const Estudiantes = require(
-    '../../../../models/Estudiantes'
-);
-
-const ProgramasAcademicos = require(
-    '../../../../models/ProgramasAcademicos'
-);
-
-const Facultades = require(
-    '../../../../models/Facultades'
-);
+const { programaConFacultad, perfilAcademico } = require('./programaConFacultad');
+const { Estudiantes } = require('../../../../models');
 
 const getEstudianteByUsuario = async (
     usuarioId
 ) => {
-    const estudiante =
-        await Estudiantes.findOne({
-            where: {
-                id_usuario: usuarioId
-            },
-            include: [
-                {
-                    model: ProgramasAcademicos,
-                    as: 'programa',
-                    attributes: [
-                        'nombre_programa'
-                    ]
-                },
-                {
-                    model: Facultades,
-                    as: 'facultad',
-                    attributes: [
-                        'nombre_facultad'
-                    ]
-                }
-            ]
-        });
+    const estudiante = await Estudiantes.scope('conDatosUsuario').findOne({
+        where: { id_usuario: usuarioId },
+        include: [programaConFacultad()]
+    });
 
     if (!estudiante) {
         const error = new Error(
@@ -44,7 +17,7 @@ const getEstudianteByUsuario = async (
         throw error;
     }
 
-    return estudiante;
+    return perfilAcademico(estudiante.get({ plain: true }));
 };
 
 module.exports = {

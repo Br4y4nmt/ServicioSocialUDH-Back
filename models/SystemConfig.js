@@ -34,6 +34,11 @@ SystemConfig.init(
       defaultValue: true,
     },
 
+    dias_sin_avance: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: true },
+    dias_anticipacion: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: false, defaultValue: 5 },
+    dias_entrega: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: false, defaultValue: 10 },
+    dias_correccion: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: false, defaultValue: 2 },
+
     updated_at: {
       type: DataTypes.DATE,
       allowNull: false,

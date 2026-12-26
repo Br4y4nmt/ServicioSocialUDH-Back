@@ -1,7 +1,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 const Handlebars = require('handlebars');
-const puppeteer = require('puppeteer');
+const { abrirNavegador } = require('../../documentos/navegador');
 const { PDFDocument } = require('pdf-lib');
 
 const planTemplatePath = path.join(
@@ -38,7 +38,8 @@ const generarPdfDesdeHtml = async (browser, html) => {
 
   try {
     await page.setContent(html, {
-      waitUntil: 'networkidle0',
+      // Las plantillas son locales y el logo va incrustado en el HTML.
+      waitUntil: 'load',
     });
 
     await page.emulateMediaType('print');
@@ -64,6 +65,7 @@ const normalizarActividades = (actividades = []) => {
       actividad.fecha_fin_primero ||
       actividad.fecha_fin ||
       '',
+    horas: actividad.horas ?? '',
     resultados: actividad.resultados || '',
   }));
 };
@@ -119,11 +121,13 @@ const generarPlanServicioSocialPdf = async (
         }),
         renderTemplate(cronogramaTemplatePath, {
             actividades,
+            totalHoras: actividades.every(a => a.horas)
+              ? actividades.reduce((s, a) => s + Math.round(Number(a.horas) * 100), 0) / 100 : null,
         }),
         renderTemplate(anexosTemplatePath, {}),
         ]);
 
-    browser = await puppeteer.launch({
+    browser = await abrirNavegador({
       headless: true,
       args: [
         '--no-sandbox',

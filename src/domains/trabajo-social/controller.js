@@ -1,10 +1,11 @@
+const { verificarLectura } = require('../plan/services/permisosPlan');
 const {
   getTrabajosSociales: getTrabajosSocialesService,
 } = require('./services/getTrabajosSociales.service');
 
 const {
-  deleteTrabajoSocial: deleteTrabajoSocialService,
-} = require('./services/deleteTrabajoSocial.service');
+  anularRegistro,
+} = require('./services/anulaciones.service');
 
 const {
   getTrabajoSocialByUsuario: getTrabajoSocialByUsuarioService,
@@ -33,7 +34,7 @@ const {
 );
 
 const {
-  createTrabajoSocial: createTrabajoSocialService
+  createTrabajoSocial: createTrabajoSocialService, revisarGrupo
 } = require(
   './services/createTrabajoSocial.service'
 );
@@ -42,7 +43,9 @@ const {
 const getTrabajosSociales = async (req, res) => {
   try {
     const data =
-      await getTrabajosSocialesService();
+      await getTrabajosSocialesService({
+        usuarioDocente: req.userRole === 'docente supervisor' ? (req.user.id || req.user.id_usuario || null) : undefined,
+      });
 
     return res.status(200).json(data);
   } catch (error) {
@@ -59,32 +62,18 @@ const getTrabajosSociales = async (req, res) => {
   }
 };
 
-//ELIMINAR TRABAJO SOCIAL
-const deleteTrabajoSocial = async (req, res) => {
+// ANULAR TRABAJO SOCIAL
+const anularTrabajoSocial = async (req, res) => {
   try {
-    const data =
-      await deleteTrabajoSocialService(
-        req.params.trabajoId
-      );
-
-    return res.status(200).json(data);
-  } catch (error) {
-    if (error.status) {
-      return res.status(error.status).json({
-        message: error.message,
-      });
-    }
-
-    console.error(
-      'Error al eliminar trabajo social:',
-      error
-    );
-
-    return res.status(500).json({
-      message:
-        'Error interno al eliminar el trabajo social',
-      error: error.message,
+    const resultado = await anularRegistro({
+      trabajoId: req.params.trabajoId, gestorId: req.user.id || req.user.id_usuario,
+      motivo: req.body?.motivo, autorizacion: req.body?.autorizacion,
     });
+    return res.json(resultado);
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ message: error.message });
+    console.error('Error al anular registro:', error);
+    return res.status(500).json({ message: 'No se pudo anular el registro.' });
   }
 };
 
@@ -99,8 +88,10 @@ const getTrabajoSocialByUsuario = async (
         req.params.usuario_id
       );
 
+    if (data) await verificarLectura(data, req.user);
     return res.status(200).json(data);
   } catch (error) {
+    if (error.status === 403) return res.status(403).json({ message: error.message });
     console.error(
       'Error al obtener estado del trabajo social:',
       error
@@ -123,8 +114,10 @@ const getTrabajoSocialById = async (
         req.params.id
       );
 
+    if (data) await verificarLectura(data, req.user);
     return res.status(200).json(data);
   } catch (error) {
+    if (error.status === 403) return res.status(403).json({ message: error.message });
     if (error.status === 404) {
       return res.status(404).json({
         message: error.message,
@@ -143,7 +136,7 @@ const getTrabajoSocialById = async (
   }
 };
 
-//ELIMINAR TRABAJO SOCIAL SELECCIONADO
+//ARCHIVAR SOLICITUD RECHAZADA
 const deleteTrabajoSeleccionado = async (
   req,
   res
@@ -151,27 +144,27 @@ const deleteTrabajoSeleccionado = async (
   try {
     const resultado =
       await deleteTrabajoSeleccionadoService(
-        req.params.id
+        req.params.id, req.user?.id || req.user?.id_usuario
       );
 
     return res.status(200).json(
       resultado
     );
   } catch (error) {
-    if (error.status === 404) {
-      return res.status(404).json({
+    if ([404, 409].includes(error.status)) {
+      return res.status(error.status).json({
         message: error.message
       });
     }
 
     console.error(
-      'Error al eliminar elección:',
+      'Error al archivar solicitud:',
       error
     );
 
     return res.status(500).json({
       message:
-        'Error al eliminar la elección'
+        'Error al archivar la solicitud'
     });
   }
 };
@@ -190,6 +183,7 @@ const declinarTrabajoSocial = async (
           req.body.observacion,
         nuevoEstado:
           req.body.nuevo_estado,
+        rol: req.userRole,
         usuarioId:
           req.user?.id ||
           req.user?.id_usuario ||
@@ -201,8 +195,7 @@ const declinarTrabajoSocial = async (
     );
   } catch (error) {
     if (
-      error.status === 400 ||
-      error.status === 404
+      [400, 403, 404, 409].includes(error.status)
     ) {
       return res
         .status(error.status)
@@ -242,7 +235,8 @@ const updateTrabajoSocial = async (
         observacion:
           req.body.observacion,
         usuarioId:
-          req.user?.id || null
+          req.user?.id || req.user?.id_usuario || null,
+        rol: req.userRole
       });
 
     return res.status(200).json(
@@ -250,8 +244,7 @@ const updateTrabajoSocial = async (
     );
   } catch (error) {
     if (
-      error.status === 400 ||
-      error.status === 404
+      [400, 403, 404, 409].includes(error.status)
     ) {
       return res
         .status(error.status)
@@ -274,15 +267,10 @@ const updateTrabajoSocial = async (
 };
 
 //CREAR TRABAJO SOCIAL
-const createTrabajoSocial = async (
-  req,
-  res
-) => {
+const procesarRegistro = (servicio, estado) => async (req, res) => {
   try {
-    const resultado =
-      await createTrabajoSocialService({
-        usuarioId:
-          req.body.usuario_id,
+    const resultado = await servicio({
+        usuarioId: req.user.id,
         programaAcademicoId:
           req.body.programa_academico_id,
         docenteId:
@@ -299,7 +287,7 @@ const createTrabajoSocial = async (
           req.body.integrantes
       });
 
-    return res.status(201).json(
+    return res.status(estado).json(
       resultado
     );
   } catch (error) {
@@ -308,7 +296,7 @@ const createTrabajoSocial = async (
         .status(error.status)
         .json({
           message: error.message,
-          ...error.extra
+          ...(servicio === revisarGrupo ? detallesRevision(error.extra) : error.extra)
         });
     }
 
@@ -326,13 +314,24 @@ const createTrabajoSocial = async (
   }
 };
 
+// La vista previa no necesita DNI, correos ni identificadores de otros trabajos.
+function detallesRevision(extra = {}) {
+  const { duplicados, codigos_no_encontrados, codigos_sin_correo, detalles,
+    min_integrantes, max_integrantes, integrantes_incompletos, correos_invalidos } = extra;
+  return { duplicados, codigos_no_encontrados, codigos_sin_correo, detalles,
+    min_integrantes, max_integrantes,
+    integrantes_incompletos: integrantes_incompletos?.map(({ codigo }) => ({ codigo })),
+    correos_invalidos: correos_invalidos?.map(({ codigo }) => ({ codigo })) };
+}
+
 module.exports = {
   getTrabajosSociales,
-  deleteTrabajoSocial,
+  anularTrabajoSocial,
   getTrabajoSocialByUsuario,
   getTrabajoSocialById,
   deleteTrabajoSeleccionado,
   declinarTrabajoSocial,
   updateTrabajoSocial,
-  createTrabajoSocial,
+  createTrabajoSocial: procesarRegistro(createTrabajoSocialService, 201),
+  previsualizarGrupo: procesarRegistro(revisarGrupo, 200),
 };

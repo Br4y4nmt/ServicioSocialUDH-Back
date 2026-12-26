@@ -6,14 +6,18 @@ const LineaDeAccion = require(
   '../../../../models/LineaDeAccion'
 );
 
+const { estaArchivada } = require('./vigencia');
+
 const getTrabajoSocialByUsuario = async (
-  usuarioId
+  usuarioId, trabajoId
 ) => {
   const trabajoSocial =
     await TrabajoSocialSeleccionado.findOne({
       where: {
         usuario_id: usuarioId,
+        ...(trabajoId ? { id: trabajoId, tipo_servicio_social: 'grupal' } : {}),
       },
+      order: [['id', 'DESC']],
       attributes: [
         'id',
         'usuario_id',
@@ -43,6 +47,10 @@ const getTrabajoSocialByUsuario = async (
     });
 
   if (!trabajoSocial) {
+    return null;
+  }
+
+  if (trabajoSocial.estado_plan_labor_social === 'rechazado' && await estaArchivada(trabajoSocial.id)) {
     return null;
   }
 

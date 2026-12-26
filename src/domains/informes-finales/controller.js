@@ -37,6 +37,8 @@ const actualizarEstadoInforme = async (
     const resultado =
       await actualizarEstadoInformeService({
         trabajoId: req.params.id,
+        archivoRevisado: req.body.archivo_revisado,
+        rol: req.userRole,
         nuevoEstado: req.body.nuevo_estado,
         observacion: req.body.observacion,
         usuarioId:
@@ -54,8 +56,7 @@ const actualizarEstadoInforme = async (
 
     return res.status(error.status || 500).json({
       message:
-        error.message ||
-        'Error al actualizar estado',
+        error.status ? error.message : 'No se pudo confirmar la revisión. Actualiza la lista antes de reintentar.',
     });
   }
 };
@@ -118,6 +119,8 @@ const guardarInformeFinal = async (
     const resultado =
       await guardarInformeFinalService({
         trabajoId: req.body.trabajo_id,
+        usuarioId: req.user.id || req.user.id_usuario,
+        anterior: req.body.archivo_anterior,
         archivo: req.file,
       });
 
@@ -130,8 +133,7 @@ const guardarInformeFinal = async (
 
     return res.status(error.status || 500).json({
       message:
-        error.message ||
-        'Error interno al guardar informe final',
+        error.status ? error.message : 'No se pudo confirmar el envío. Actualiza la página antes de reintentar.',
     });
   }
 };

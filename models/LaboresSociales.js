@@ -14,6 +14,23 @@ LaboresSociales.init({
     type: DataTypes.STRING(255),
     allowNull: false,
   },
+  tipo_pertinencia: {
+    type: DataTypes.ENUM('sin_clasificar', 'especifica', 'transversal'),
+    allowNull: false,
+    defaultValue: 'sin_clasificar'
+  },
+  min_integrantes: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 2,
+    validate: { isInt: true, min: 2, max: 11 }
+  },
+  max_integrantes: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    defaultValue: 11,
+    validate: { isInt: true, min: 2, max: 11 }
+  },
   linea_accion_id: { 
     type: DataTypes.INTEGER,
     allowNull: false,

@@ -58,15 +58,17 @@ const {
   getVencidosSinEvidencia: getVencidosSinEvidenciaService,
 } = require('./services/getVencidosSinEvidencia.service');
 
+const { prepararImagen } = require('./utils/evidencia.util');
+
 //SUBIR EVIDENCIA AL CRONOGRAMA
 const uploadEvidencia = async (req, res) => {
     try {
+        if (req.file) await prepararImagen(req.file);
         const resultado =
             await uploadEvidenciaService({
                 actividadId:
                     req.params.actividad_id,
-                estado:
-                    req.body.estado,
+                actor: req.user,
                 archivo:
                     req.file
             });
@@ -119,15 +121,15 @@ const getCronogramaByTrabajo = async (
     try {
         const actividades =
             await getCronogramaByTrabajoService(
-                req.params.trabajo_social_id
+                req.params.trabajo_social_id, req.user
             );
 
         return res.status(200).json(
             actividades
         );
     } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({ message: error.message });
         console.error(error);
-
         return res.status(500).json({
             message:
                 'Error al obtener el cronograma por trabajo_social_id'
@@ -144,7 +146,7 @@ const updateEstadoActividad = async (
         const resultado =
             await updateEstadoActividadService(
                 req.params.id,
-                req.body.estado
+                req.body?.estado, req.user
             );
 
         return res.status(200).json(
@@ -180,7 +182,7 @@ const updateObservacion = async (
         const resultado =
             await updateObservacionService(
                 req.params.id,
-                req.body.observacion
+                req.body?.observacion, req.user
             );
 
         return res.status(200).json(
@@ -215,7 +217,7 @@ const habilitarCorreccion = async (
     try {
         const resultado =
             await habilitarCorreccionService(
-                req.params.id
+                req.params.id, req.user
             );
 
         return res.status(200).json(
@@ -250,7 +252,8 @@ const getCronogramaByUsuario = async (
     try {
         const actividades =
             await getCronogramaByUsuarioService(
-                req.params.usuario_id
+                req.userRole === 'alumno' ? req.user.id : req.params.usuario_id,
+                req.user
             );
 
         return res.status(200).json(
@@ -282,7 +285,7 @@ const getProcesoCronograma = async (
     try {
         const resultado =
             await getProcesoCronogramaService(
-                req.params.trabajo_social_id
+                req.params.trabajo_social_id, req.user
             );
 
         return res.status(200).json(
@@ -319,6 +322,7 @@ const getFechasFinPrimero = async (
   try {
     const resultado =
       await getFechasFinPrimeroService({
+        actor: req.user,
         usuarioId: req.params.usuarioId,
       });
 
@@ -343,7 +347,7 @@ const getFechasFinPrimero = async (
   }
 };
 
-//ACTUALIZAR FECHA FIN PRIMERO
+// CAMBIO AUTORIZADO DE FECHAS
 const actualizarFecha = async (
   req,
   res
@@ -351,10 +355,9 @@ const actualizarFecha = async (
   try {
     const resultado =
       await actualizarFechaService({
+        actor: req.user,
         id: req.params.id,
-        fechaFinPrimero:
-          req.body.fecha_fin_primero,
-        resultados: req.body.resultados,
+        body: req.body,
       });
 
     return res.status(200).json(resultado);
@@ -371,9 +374,7 @@ const actualizarFecha = async (
           error.status
             ? error.message
             : 'Error interno al actualizar la fecha',
-        ...(error.status
-          ? {}
-          : { error: error.message }),
+
       });
   }
 };
@@ -382,7 +383,7 @@ const actualizarFecha = async (
 const getVencidosSinEvidencia = async (req, res) => {
   try {
     const resultado =
-      await getVencidosSinEvidenciaService();
+      await getVencidosSinEvidenciaService(req.query.incluirCorrecciones === '1');
 
     return res
       .status(200)

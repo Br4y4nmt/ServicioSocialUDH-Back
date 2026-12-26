@@ -1,3 +1,5 @@
+const PeriodoAcademico = require('./PeriodoAcademico');
+const LaborPrograma = require('./LaborPrograma');
 const ProgramasAcademicos = require('./ProgramasAcademicos');
 const Docentes = require('./Docentes');
 const LaboresSociales = require('./LaboresSociales');
@@ -5,16 +7,29 @@ const Usuario = require('./Usuario');
 const Roles = require('./Roles');
 const CertificadoFinalMiembro = require('./CertificadoFinalMiembro');
 const TrabajoSocialSeleccionado = require('./TrabajoSocialSeleccionado');
-const Notificacion = require('./Notificacion');
 const LineaDeAccion = require('./LineaDeAccion'); 
 const CartaTermino = require('./CartaTermino'); 
 const Facultades = require('./Facultades');
 const CartaAceptacion = require('./CartaAceptacion'); 
 const Estudiantes = require('./Estudiantes');
+const BorradorPlan = require('./BorradorPlan');
 const CronogramaActividad = require('./CronogramaActividad');
+const AutorizacionDosMeses = require('./AutorizacionDosMeses');
+const AutorizacionDosMesesDetalle = require('./AutorizacionDosMesesDetalle');
+const HabilitacionEvidencia = require('./HabilitacionEvidencia');
 const IntegranteGrupo = require('./IntegranteGrupo'); 
 const ObservacionTrabajoSocial = require('./ObservacionTrabajoSocial');
 const DocumentoOficial = require('./DocumentoOficial');
+
+LaboresSociales.hasMany(LaborPrograma, { as: 'vinculosPrograma', foreignKey: 'labor_social_id', onDelete: 'CASCADE' });
+LaboresSociales.belongsToMany(ProgramasAcademicos, {
+  as: 'programasRelacionados', through: LaborPrograma,
+  foreignKey: 'labor_social_id', otherKey: 'programa_academico_id', onDelete: 'CASCADE'
+});
+ProgramasAcademicos.belongsToMany(LaboresSociales, {
+  as: 'laboresRelacionadas', through: LaborPrograma,
+  foreignKey: 'programa_academico_id', otherKey: 'labor_social_id', onDelete: 'RESTRICT'
+});
 
 Roles.hasMany(Usuario, { foreignKey: 'rol_id' });
 Usuario.belongsTo(Roles, { foreignKey: 'rol_id' });
@@ -25,8 +40,17 @@ LaboresSociales.belongsTo(LineaDeAccion, {
   as: 'LineaAccion' 
 });
 
+TrabajoSocialSeleccionado.belongsTo(PeriodoAcademico, {
+  as: 'periodoAcademico', foreignKey: 'periodo_academico_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT',
+});
 Usuario.hasMany(TrabajoSocialSeleccionado, { foreignKey: 'usuario_id' });
 TrabajoSocialSeleccionado.belongsTo(Usuario, { foreignKey: 'usuario_id' });
+
+for (const documento of [CartaAceptacion, CartaTermino, CertificadoFinalMiembro]) {
+  documento.belongsTo(Estudiantes, {
+    as: 'estudiante', foreignKey: 'estudiante_id', onDelete: 'RESTRICT', onUpdate: 'CASCADE'
+  });
+}
 
 TrabajoSocialSeleccionado.hasMany(CartaAceptacion, {
   foreignKey: 'trabajo_id',
@@ -70,8 +94,13 @@ LineaDeAccion.hasMany(TrabajoSocialSeleccionado, {
   as: 'trabajosSociales'
 });
 
-Usuario.hasMany(Notificacion, { foreignKey: 'usuario_id' });
-Notificacion.belongsTo(Usuario, { foreignKey: 'usuario_id' });
+TrabajoSocialSeleccionado.hasOne(BorradorPlan, {
+  foreignKey: 'trabajo_social_id', as: 'borradorPlan', onDelete: 'CASCADE',
+});
+BorradorPlan.belongsTo(TrabajoSocialSeleccionado, {
+  foreignKey: 'trabajo_social_id', as: 'trabajoSocial', onDelete: 'CASCADE',
+});
+
 TrabajoSocialSeleccionado.hasMany(CronogramaActividad, { foreignKey: 'trabajo_social_id', as: 'cronograma' });
 CronogramaActividad.belongsTo(TrabajoSocialSeleccionado, { foreignKey: 'trabajo_social_id', as: 'trabajoSocial' });
 Facultades.hasMany(ProgramasAcademicos, { foreignKey: 'id_facultad' });
@@ -82,15 +111,10 @@ TrabajoSocialSeleccionado.belongsTo(Facultades, {
   as: 'Facultad'  
 });
 Facultades.hasMany(TrabajoSocialSeleccionado, { foreignKey: 'facultad_id' });
-Estudiantes.belongsTo(Facultades, {
-  foreignKey: 'facultad_id',
-  as: 'facultad'
-});
-Facultades.hasMany(Estudiantes, { foreignKey: 'facultad_id' });
 ProgramasAcademicos.belongsTo(Usuario, { foreignKey: 'usuario_id' });
 Usuario.hasOne(ProgramasAcademicos, { foreignKey: 'usuario_id' });
 Estudiantes.belongsTo(Usuario, { foreignKey: 'id_usuario' });
-Usuario.hasMany(Estudiantes, { foreignKey: 'id_usuario' });
+Usuario.hasOne(Estudiantes, { foreignKey: 'id_usuario', as: 'perfilEstudiante' });
 
 Estudiantes.belongsTo(ProgramasAcademicos, {
   foreignKey: 'programa_academico_id',
@@ -108,17 +132,8 @@ Estudiantes.hasMany(TrabajoSocialSeleccionado, {
   sourceKey: 'id_usuario'
 });
 
-Docentes.belongsTo(Facultades, {
-  foreignKey: 'facultad_id',
-  as: 'Facultade'
-});
-Facultades.hasMany(Docentes, {
-  foreignKey: 'facultad_id',
-  as: 'docentes'
-});
-
 Docentes.belongsTo(Usuario, { foreignKey: 'id_usuario' });
-Usuario.hasMany(Docentes, { foreignKey: 'id_usuario' });
+Usuario.hasOne(Docentes, { foreignKey: 'id_usuario', as: 'perfilDocente' });
 
 Docentes.belongsTo(ProgramasAcademicos, {
   foreignKey: 'programa_academico_id',
@@ -162,7 +177,38 @@ ObservacionTrabajoSocial.belongsTo(Usuario, {
 TrabajoSocialSeleccionado.hasMany(IntegranteGrupo, { foreignKey: 'trabajo_social_id', as: 'integrantes' });
 IntegranteGrupo.belongsTo(TrabajoSocialSeleccionado, { foreignKey: 'trabajo_social_id', as: 'trabajoSocial' });
 
+IntegranteGrupo.belongsTo(Estudiantes, {
+  as: 'estudiante', foreignKey: 'estudiante_id', onDelete: 'RESTRICT', onUpdate: 'CASCADE'
+});
+Estudiantes.hasMany(IntegranteGrupo, {
+  as: 'participacionesGrupo', foreignKey: 'estudiante_id', onDelete: 'RESTRICT', onUpdate: 'CASCADE'
+});
+
+// La clave compuesta de actividad y trabajo se define en ssu_v2.sql.
+for (const [modelo, foreignKey, as] of [
+  [CronogramaActividad, 'actividad_id', 'actividad'],
+  [TrabajoSocialSeleccionado, 'trabajo_social_id', 'trabajoSocial'],
+  [Usuario, 'usuario_id', 'gestor'],
+]) {
+  const relacion = { foreignKey, onDelete: 'RESTRICT', onUpdate: 'RESTRICT' };
+  modelo.hasMany(HabilitacionEvidencia, { ...relacion, as: 'habilitacionesEvidencias' });
+  HabilitacionEvidencia.belongsTo(modelo, { ...relacion, as });
+}
+
+AutorizacionDosMeses.hasMany(AutorizacionDosMesesDetalle, {
+  as: 'detalles', foreignKey: 'autorizacion_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT'
+});
+AutorizacionDosMesesDetalle.belongsTo(AutorizacionDosMeses, {
+  as: 'autorizacion', foreignKey: 'autorizacion_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT'
+});
+AutorizacionDosMesesDetalle.belongsTo(Estudiantes, {
+  as: 'estudiante', foreignKey: 'estudiante_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT'
+});
+
 module.exports = {
+  AutorizacionDosMeses,
+  AutorizacionDosMesesDetalle,
+  LaborPrograma,
   Usuario,
   ProgramasAcademicos,
   Estudiantes,
@@ -170,8 +216,9 @@ module.exports = {
   LaboresSociales,
   Roles,
   TrabajoSocialSeleccionado,
+  BorradorPlan,
   CronogramaActividad,
-  Notificacion,
+  HabilitacionEvidencia,
   Facultades,
   IntegranteGrupo,
   LineaDeAccion,

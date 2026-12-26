@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const Docentes = require('../../../../models/Docentes');
+const { conCuentaDocente } = require('./conCuentaDocente');
 const Usuario = require('../../../../models/Usuario');
 
 const updatePerfilDocente = async ({
@@ -7,7 +7,7 @@ const updatePerfilDocente = async ({
     celular,
     id_usuario,
     dni,
-    firma_digital
+    archivoFirma
 }) => {
     if (!dni || !/^\d{8}$/.test(dni)) {
         const error = new Error(
@@ -17,80 +17,38 @@ const updatePerfilDocente = async ({
         throw error;
     }
 
-    const docente = await Docentes.findOne({
-        where: {
-            id_usuario
-        }
-    });
-
-    if (!docente) {
-        const error = new Error('Docente no encontrado');
-        error.statusCode = 404;
-        throw error;
+    if (!/^\d{9}$/.test(String(celular ?? ''))) {
+        throw Object.assign(new Error('El celular debe tener 9 dígitos.'), { statusCode: 400 });
     }
 
-    const otroDocente = await Docentes.findOne({
-        where: {
-            dni,
-            id_docente: {
-                [Op.ne]: docente.id_docente
+    await conCuentaDocente({ id_usuario }, async (docente, usuario, transaction) => {
+        const otroUsuario = await Usuario.findOne({
+            transaction,
+            where: {
+                dni,
+                id_usuario: {
+                    [Op.ne]: id_usuario
+                }
             }
-        }
-    });
-
-    if (otroDocente) {
-        const error = new Error(
-            'Ya existe un docente con este DNI'
-        );
-        error.statusCode = 409;
-        throw error;
-    }
-
-    const otroUsuario = await Usuario.findOne({
-        where: {
-            dni,
-            id_usuario: {
-                [Op.ne]: id_usuario
-            }
-        }
-    });
-
-    if (otroUsuario) {
-        const error = new Error(
-            'Ya existe un usuario con este DNI'
-        );
-        error.statusCode = 409;
-        throw error;
-    }
-
-    docente.nombre_docente = nombre_docente;
-    docente.celular = celular;
-    docente.dni = dni;
-
-    if (firma_digital) {
-        docente.firma_digital = firma_digital;
-    }
-
-    await docente.save();
-
-    const usuario = await Usuario.findByPk(id_usuario);
-
-    if (usuario) {
-        usuario.dni = dni;
-        usuario.whatsapp = celular || '';
-
-        if (usuario.primera_vez === true) {
-            usuario.primera_vez = false;
-        }
-
-        await usuario.save({
-            fields: [
-                'dni',
-                'whatsapp',
-                'primera_vez'
-            ]
         });
-    }
+
+        if (otroUsuario) {
+            const error = new Error(
+                'Ya existe un usuario con este DNI'
+            );
+            error.statusCode = 409;
+            throw error;
+        }
+
+        docente.nombre_docente = nombre_docente;
+
+        await docente.save({ transaction });
+        await usuario.update({
+            dni,
+            whatsapp: String(celular),
+            primera_vez: false
+        }, { transaction });
+    }, archivoFirma);
 
     return {
         message: 'Docente actualizado correctamente'

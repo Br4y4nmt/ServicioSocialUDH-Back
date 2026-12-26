@@ -21,10 +21,6 @@ ProgramasAcademicos.init({
       key: 'id_facultad'
     }
   },
-  email: {
-    type: DataTypes.STRING(255),
-    allowNull: true 
-  },
   usuario_id: {
     type: DataTypes.INTEGER,
     allowNull: true,

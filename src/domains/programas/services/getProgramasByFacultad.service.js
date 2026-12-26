@@ -1,11 +1,5 @@
-const ProgramasAcademicos = require('../../../../models/ProgramasAcademicos');
+const { listarProgramas } = require('./cuentaPrograma');
 
-const getProgramasByFacultad = async (id_facultad) => {
-    return await ProgramasAcademicos.findAll({
-        where: { id_facultad }
-    });
-};
+const getProgramasByFacultad = id_facultad => listarProgramas(id_facultad);
 
-module.exports = {
-    getProgramasByFacultad
-};
+module.exports = { getProgramasByFacultad };

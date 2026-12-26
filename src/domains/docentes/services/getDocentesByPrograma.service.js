@@ -1,15 +1,12 @@
-const Docentes = require('../../../../models/Docentes');
-const ProgramasAcademicos = require('../../../../models/ProgramasAcademicos');
+const { Docentes } = require('../../../../models');
+const { incluirProgramaDocente, datosDocente } = require('./programaDocente');
 
 const getDocentesByPrograma = async (programa_id) => {
     const docentes = await Docentes.findAll({
         where: {
             programa_academico_id: programa_id
         },
-        include: {
-            model: ProgramasAcademicos,
-            attributes: ['nombre_programa']
-        }
+        include: [incluirProgramaDocente()]
     });
 
     if (docentes.length === 0) {
@@ -20,7 +17,10 @@ const getDocentesByPrograma = async (programa_id) => {
         throw error;
     }
 
-    return docentes;
+    return docentes.map(fila => {
+        const { ProgramaDelDocente, Facultade, ...docente } = datosDocente(fila);
+        return { ...docente, ProgramasAcademico: ProgramaDelDocente };
+    });
 };
 
 module.exports = {

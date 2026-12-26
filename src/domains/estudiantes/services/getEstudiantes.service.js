@@ -1,34 +1,11 @@
-const Estudiantes = require(
-    '../../../../models/Estudiantes'
-);
-
-const ProgramasAcademicos = require(
-    '../../../../models/ProgramasAcademicos'
-);
-
-const Facultades = require(
-    '../../../../models/Facultades'
-);
+const { programaConFacultad, perfilAcademico } = require('./programaConFacultad');
+const { Estudiantes } = require('../../../../models');
 
 const getEstudiantes = async () => {
-    return await Estudiantes.findAll({
-        include: [
-            {
-                model: ProgramasAcademicos,
-                as: 'programa',
-                attributes: [
-                    'nombre_programa'
-                ]
-            },
-            {
-                model: Facultades,
-                as: 'facultad',
-                attributes: [
-                    'nombre_facultad'
-                ]
-            }
-        ]
+    const estudiantes = await Estudiantes.scope('conDatosUsuario').findAll({
+        include: [programaConFacultad()]
     });
+    return estudiantes.map(fila => perfilAcademico(fila.get({ plain: true })));
 };
 
 module.exports = {

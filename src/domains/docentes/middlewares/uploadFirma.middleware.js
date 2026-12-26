@@ -1,39 +1,16 @@
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 
-const uploadDir = path.join(process.cwd(), 'uploads', 'firmas');
+const recibir = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024, files: 1 }
+}).single('firma_digital');
 
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-        const nombreArchivo =
-            `firma-${Date.now()}-${Math.round(Math.random() * 1e9)}${path.extname(file.originalname)}`;
-
-        cb(null, nombreArchivo);
-    }
-});
-
-const fileFilter = (req, file, cb) => {
-    if (
-        file.mimetype === 'image/png' ||
-        file.mimetype === 'image/jpeg'
-    ) {
-        cb(null, true);
-    } else {
-        cb(new Error('Solo se permiten imágenes PNG o JPEG'), false);
-    }
+module.exports = (req, res, next) => {
+    recibir(req, res, error => {
+        if (!error) return next();
+        if (error.code === 'LIMIT_FILE_SIZE') {
+            return res.status(413).json({ message: 'La firma no debe superar los 2 MB.' });
+        }
+        return res.status(400).json({ message: 'No se pudo recibir la firma.' });
+    });
 };
-
-const uploadFirma = multer({
-    storage,
-    fileFilter
-});
-
-module.exports = uploadFirma;

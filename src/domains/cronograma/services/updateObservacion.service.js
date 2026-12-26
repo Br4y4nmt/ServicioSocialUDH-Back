@@ -1,58 +1,19 @@
-const CronogramaActividad = require(
-    '../../../../models/CronogramaActividad'
-);
+const { modificar, fallo } = require('./permisosEvidencia');
+const { vencimientoCorreccion } = require('../utils/plazos');
 
-const updateObservacion = async (
-    id,
-    observacion
-) => {
-    const actividad =
-        await CronogramaActividad.findByPk(id);
-
-    if (!actividad) {
-        const error = new Error(
-            'Actividad no encontrada'
-        );
-        error.statusCode = 404;
-        throw error;
-    }
-
-    const fechaObservacion = new Date();
-
-    const fechaLimiteReenvio =
-        new Date(fechaObservacion);
-
-    fechaLimiteReenvio.setDate(
-        fechaLimiteReenvio.getDate() + 2
-    );
-
-    actividad.estado = 'observado';
-    actividad.observacion = observacion;
-    actividad.fecha_observacion =
-        fechaObservacion;
-    actividad.fecha_limite_reenvio =
-        fechaLimiteReenvio;
-    actividad.correccion_habilitada =
-        false;
-
-    await actividad.save();
-
-    return {
-        message:
-            'Observación registrada exitosamente',
-        observacion:
-            actividad.observacion,
-        estado:
-            actividad.estado,
-        fecha_observacion:
-            actividad.fecha_observacion,
-        fecha_limite_reenvio:
-            actividad.fecha_limite_reenvio,
-        correccion_habilitada:
-            actividad.correccion_habilitada
+async function updateObservacion(id, texto, actor) {
+  if (typeof texto !== 'string' || !texto.trim() || Buffer.byteLength(texto.trim()) > 65535) {
+    throw fallo(400, 'Ingresa una observación válida.');
+  }
+  return modificar(id, actor, 'revisar', actividad => {
+    const fecha = new Date();
+    fecha.setUTCMilliseconds(0);
+    const cambios = {
+      estado: 'observado', observacion: texto.trim(), fecha_observacion: fecha,
+      fecha_limite_reenvio: vencimientoCorreccion(actividad, fecha), correccion_habilitada: false,
     };
-};
-
-module.exports = {
-    updateObservacion
-};
+    Object.assign(actividad, cambios);
+    return { message: 'Observación registrada exitosamente', ...cambios };
+  });
+}
+module.exports = { updateObservacion };

@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
-const { Usuario, Roles, ProgramasAcademicos } = require('../../../../models');
+const { Usuario, Roles, ProgramasAcademicos, Estudiantes } = require('../../../../models');
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -11,16 +11,27 @@ const googleLogin = async ({ token }) => {
         throw error;
     }
 
-    const ticket = await client.verifyIdToken({
-        idToken: token,
-        audience: process.env.GOOGLE_CLIENT_ID
-    });
+    let ticket;
+    try {
+        ticket = await client.verifyIdToken({
+            idToken: token,
+            audience: process.env.GOOGLE_CLIENT_ID
+        });
+    } catch (error) {
+        if (error.response || error.code || error.cause?.code || error.name === 'GaxiosError') {
+            throw Object.assign(new Error('No se pudo conectar con Google. Inténtalo más tarde.'), { statusCode: 503 });
+        }
+        throw Object.assign(new Error('No se pudo validar tu cuenta de Google. Vuelve a iniciar sesión.'), { statusCode: 401 });
+    }
 
     const payload = ticket.getPayload();
 
-    const { email, name, picture } = payload;
+    if (!payload?.email || payload.email_verified !== true) {
+        throw Object.assign(new Error('Inicia sesión con un correo verificado por Google.'), { statusCode: 401 });
+    }
+    const { name, picture } = payload;
+    const email = payload.email.trim().toLowerCase();
     const nombre_completo = name || '';
-    const codigo_estudiante = email.split('@')[0];
 
     const usuario = await Usuario.findOne({
         where: { email },
@@ -31,6 +42,18 @@ const googleLogin = async ({ token }) => {
         const error = new Error('Este correo no está registrado. Debes registrarte primero.');
         error.statusCode = 401;
         throw error;
+    }
+
+    let codigo_estudiante = usuario.rol_id === 3 ? null : usuario.email.split('@')[0];
+    if (usuario.rol_id === 3) {
+        const perfil = await Estudiantes.findOne({
+            where: { id_usuario: usuario.id_usuario },
+            attributes: ['codigo']
+        });
+        if (!perfil?.codigo) {
+            throw Object.assign(new Error('Tu cuenta no tiene un perfil de estudiante vinculado. Contacta a la Oficina de SSU.'), { statusCode: 403 });
+        }
+        codigo_estudiante = perfil.codigo;
     }
 
     let programa_academico_id = null;
@@ -65,7 +88,7 @@ const googleLogin = async ({ token }) => {
         nombre_completo,
         foto_perfil: picture,
         codigo_estudiante,
-        email,
+        email: usuario.email,
         programa_academico_id,
         facultad_id
     };

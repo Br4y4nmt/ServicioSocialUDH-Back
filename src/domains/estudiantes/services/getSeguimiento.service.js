@@ -26,9 +26,9 @@ const getSeguimiento = async ({
         'id_estudiante',
         'id_usuario',
         'nombre_estudiante',
-        'email',
       ],
       include: [
+        { association: 'Usuario', attributes: ['email'], required: true },
         {
           model: ProgramasAcademicos,
           as: 'programa',
@@ -50,6 +50,7 @@ const getSeguimiento = async ({
       where: {
         usuario_id: estudiante.id_usuario,
       },
+      order: [['id', 'DESC']],
       attributes: [
         'estado_plan_labor_social',
         'conformidad_plan_social',
@@ -60,7 +61,7 @@ const getSeguimiento = async ({
 
   return {
     estudiante: estudiante.nombre_estudiante,
-    email: estudiante.email,
+    email: estudiante.Usuario.email,
     programa:
       estudiante.programa?.nombre_programa ||
       'SIN PROGRAMA',

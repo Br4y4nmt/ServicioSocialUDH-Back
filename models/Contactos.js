@@ -10,6 +10,12 @@ Contactos.init({
     autoIncrement: true,
   },
 
+  clave_envio: { type: DataTypes.CHAR(64), allowNull: true, unique: true },
+  estado_correo: {
+    type: DataTypes.ENUM('enviando', 'enviado', 'fallido', 'incierto'),
+    allowNull: true,
+  },
+
   nombre_completo: {
     type: DataTypes.STRING(150),
     allowNull: false,

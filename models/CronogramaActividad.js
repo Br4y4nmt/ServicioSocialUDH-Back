@@ -36,6 +36,8 @@ CronogramaActividad.init(
       allowNull: true
     },
 
+    plazos_evidencia: { type: DataTypes.JSON, allowNull: true },
+    horas: { type: DataTypes.DECIMAL(8, 2), allowNull: true },
     resultados: {
       type: DataTypes.TEXT,
       allowNull: true

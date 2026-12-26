@@ -1,6 +1,5 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
 
 const {
   actualizarEstadoInforme,
@@ -18,34 +17,24 @@ const verificarRol = require(
   '../../../middlewares/verificarRol'
 );
 
+const verificarPermisoEstudiante = require('../../../middlewares/verificarPermisoEstudiante');
+
 const router = express.Router();
 
-const storageInformeFinal = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, 'uploads/informes_finales');
-  },
-  filename: function (req, file, cb) {
-    const uniqueName =
-      `informe_final_${Date.now()}${path.extname(file.originalname)}`;
+const recibir = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+}).single('archivo');
 
-    cb(null, uniqueName);
-  },
-});
-
-const uploadInformeFinal = multer({
-  storage: storageInformeFinal,
-  fileFilter: function (req, file, cb) {
-    const ext = path.extname(file.originalname);
-
-    if (ext !== '.pdf') {
-      return cb(
-        new Error('Solo se permiten archivos PDF')
-      );
+function recibirInforme(req, res, next) {
+  recibir(req, res, error => {
+    if (!error) return next();
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ message: 'El informe supera el máximo de 10 MB.' });
     }
-
-    cb(null, true);
-  },
-});
+    return res.status(400).json({ message: 'No se pudo recibir el informe final.' });
+  });
+}
 
 // ACTUALIZAR ESTADO DEL INFORME FINAL
 router.patch(
@@ -83,7 +72,8 @@ router.post(
   '/guardar',
   authMiddleware,
   verificarRol('alumno'),
-  uploadInformeFinal.single('archivo'),
+  verificarPermisoEstudiante,
+  recibirInforme,
   guardarInformeFinal
 );
 

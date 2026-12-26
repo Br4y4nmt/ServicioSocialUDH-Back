@@ -1,3 +1,4 @@
+const { enviarPdf } = require('../documentos/validaciones');
 const {
     getCartasGrupo: getCartasGrupoService
 } = require(
@@ -117,17 +118,7 @@ const obtenerDocumentoCartaAceptacion = async (
                 req.params.id
             );
 
-        res.setHeader(
-            'Content-Type',
-            'application/pdf'
-        );
-
-        res.setHeader(
-            'Content-Disposition',
-            'inline; filename="carta_aceptacion.pdf"'
-        );
-
-        return res.sendFile(rutaPDF);
+        return await enviarPdf(res, rutaPDF, 'carta_aceptacion.pdf');
     } catch (error) {
         console.error(
             'Error al servir carta de aceptación:',

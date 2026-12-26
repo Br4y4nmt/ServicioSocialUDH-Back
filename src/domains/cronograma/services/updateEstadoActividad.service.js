@@ -1,54 +1,12 @@
-const CronogramaActividad = require(
-    '../../../../models/CronogramaActividad'
-);
+const { modificar, fallo } = require('./permisosEvidencia');
 
-const updateEstadoActividad = async (
-    id,
-    estado
-) => {
-    const actividad =
-        await CronogramaActividad.findByPk(id);
+async function updateEstadoActividad(id, estado, actor) {
+  if (estado !== 'aprobado') throw fallo(400, 'Para observar una evidencia debes registrar el motivo.');
+  return modificar(id, actor, 'revisar', actividad => {
+    actividad.estado = 'aprobado';
+    actividad.correccion_habilitada = false;
+    return { message: 'Estado actualizado correctamente', estado: actividad.estado, correccion_habilitada: false };
+  });
+}
 
-    if (!actividad) {
-        const error = new Error(
-            'Actividad no encontrada'
-        );
-        error.statusCode = 404;
-        throw error;
-    }
-
-    const estadosPermitidos = [
-        'aprobado',
-        'observado',
-        'pendiente'
-    ];
-
-    if (!estadosPermitidos.includes(estado)) {
-        const error = new Error(
-            'Estado inválido'
-        );
-        error.statusCode = 400;
-        throw error;
-    }
-
-    actividad.estado = estado;
-
-    if (estado === 'aprobado') {
-        actividad.correccion_habilitada = false;
-    }
-
-    await actividad.save();
-
-    return {
-        message:
-            'Estado actualizado correctamente',
-        estado:
-            actividad.estado,
-        correccion_habilitada:
-            actividad.correccion_habilitada
-    };
-};
-
-module.exports = {
-    updateEstadoActividad
-};
+module.exports = { updateEstadoActividad };
