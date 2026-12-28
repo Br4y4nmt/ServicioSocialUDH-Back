@@ -121,6 +121,10 @@ CREATE TABLE `usuario` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE `comunicados_ssu` (
+  prioridad ENUM('informativo','importante','urgente') NOT NULL DEFAULT 'informativo',
+  inicio_en DATETIME NULL,
+  fin_en DATETIME NULL,
+  destinatario ENUM('todos','alumno','docente supervisor','programa-academico','gestor-udh') NOT NULL DEFAULT 'todos',
   `id` int unsigned NOT NULL AUTO_INCREMENT,
   `titulo` varchar(120) NOT NULL,
   `contenido` text NOT NULL,
@@ -137,6 +141,27 @@ CREATE TABLE `comunicados_ssu` (
   CONSTRAINT `comunicados_ssu_ibfk_1` FOREIGN KEY (`gestor_id`) REFERENCES `usuario` (`id_usuario`),
   CONSTRAINT `comunicados_ssu_ibfk_2` FOREIGN KEY (`retirado_por`) REFERENCES `usuario` (`id_usuario`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS adjuntos_comunicados_ssu (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  comunicado_id INT UNSIGNED NOT NULL,
+  nombre VARCHAR(180) NOT NULL,
+  tipo VARCHAR(32) NOT NULL,
+  tamano INT UNSIGNED NOT NULL,
+  datos MEDIUMBLOB NOT NULL,
+  FOREIGN KEY (comunicado_id) REFERENCES comunicados_ssu(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS lecturas_comunicados_ssu (
+  comunicado_id INT UNSIGNED NOT NULL,
+  usuario_id INT NOT NULL,
+  leido_en DATETIME NULL,
+  visualizado_en DATETIME NULL,
+  PRIMARY KEY (comunicado_id, usuario_id),
+  KEY ix_lecturas_usuario (usuario_id),
+  FOREIGN KEY (comunicado_id) REFERENCES comunicados_ssu(id) ON DELETE CASCADE,
+  FOREIGN KEY (usuario_id) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `documentos_oficiales` (
   `id_documento` int NOT NULL AUTO_INCREMENT,

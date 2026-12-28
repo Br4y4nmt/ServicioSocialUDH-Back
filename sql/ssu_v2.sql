@@ -331,6 +331,68 @@ CREATE TABLE IF NOT EXISTS comunicados_ssu (
   FOREIGN KEY (retirado_por) REFERENCES usuario(id_usuario)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+SET @ssu_ddl = IF(
+  EXISTS (SELECT 1 FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comunicados_ssu' AND COLUMN_NAME = 'destinatario'),
+  'SELECT 1',
+  'ALTER TABLE comunicados_ssu ADD COLUMN destinatario ENUM(''todos'',''alumno'',''docente supervisor'',''programa-academico'',''gestor-udh'') NOT NULL DEFAULT ''todos'''
+);
+PREPARE ssu_destinos FROM @ssu_ddl;
+EXECUTE ssu_destinos;
+DEALLOCATE PREPARE ssu_destinos;
+
+CREATE TABLE IF NOT EXISTS adjuntos_comunicados_ssu (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  comunicado_id INT UNSIGNED NOT NULL,
+  nombre VARCHAR(180) NOT NULL,
+  tipo VARCHAR(32) NOT NULL,
+  tamano INT UNSIGNED NOT NULL,
+  datos MEDIUMBLOB NOT NULL,
+  FOREIGN KEY (comunicado_id) REFERENCES comunicados_ssu(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS lecturas_comunicados_ssu (
+  comunicado_id INT UNSIGNED NOT NULL,
+  usuario_id INT NOT NULL,
+  leido_en DATETIME NOT NULL,
+  PRIMARY KEY (comunicado_id, usuario_id),
+  KEY ix_lecturas_usuario (usuario_id),
+  FOREIGN KEY (comunicado_id) REFERENCES comunicados_ssu(id) ON DELETE CASCADE,
+  FOREIGN KEY (usuario_id) REFERENCES usuario(id_usuario) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+SET @ddl = IF(EXISTS (
+  SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+    AND table_name = 'lecturas_comunicados_ssu' AND column_name = 'visualizado_en'
+), 'SELECT 1', 'ALTER TABLE lecturas_comunicados_ssu MODIFY leido_en DATETIME NULL, ADD COLUMN visualizado_en DATETIME NULL');
+PREPARE cambio FROM @ddl;
+EXECUTE cambio;
+DEALLOCATE PREPARE cambio;
+
+SET @ddl = IF(EXISTS (
+  SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+    AND table_name = 'comunicados_ssu' AND column_name = 'prioridad'
+), 'SELECT 1', 'ALTER TABLE comunicados_ssu ADD COLUMN prioridad ENUM(''informativo'',''importante'',''urgente'') NOT NULL DEFAULT ''informativo''');
+PREPARE cambio FROM @ddl;
+EXECUTE cambio;
+DEALLOCATE PREPARE cambio;
+
+SET @ddl = IF(EXISTS (
+  SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+    AND table_name = 'comunicados_ssu' AND column_name = 'inicio_en'
+), 'SELECT 1', 'ALTER TABLE comunicados_ssu ADD COLUMN inicio_en DATETIME NULL');
+PREPARE cambio FROM @ddl;
+EXECUTE cambio;
+DEALLOCATE PREPARE cambio;
+
+SET @ddl = IF(EXISTS (
+  SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE()
+    AND table_name = 'comunicados_ssu' AND column_name = 'fin_en'
+), 'SELECT 1', 'ALTER TABLE comunicados_ssu ADD COLUMN fin_en DATETIME NULL');
+PREPARE cambio FROM @ddl;
+EXECUTE cambio;
+DEALLOCATE PREPARE cambio;
+
 -- Control de duplicados
 -- Las filas anteriores conservan sus valores y quedan sin clave.
 SET @ssu_ddl = IF(
