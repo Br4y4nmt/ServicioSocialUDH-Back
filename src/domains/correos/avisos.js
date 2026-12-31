@@ -1,4 +1,5 @@
 const { createHash } = require('node:crypto');
+const Foto = require('../../../models/EvidenciaActividad');
 const { Op, QueryTypes } = require('sequelize');
 const db = require('../../../config/database');
 const Actividad = require('../../../models/CronogramaActividad');
@@ -104,7 +105,7 @@ async function candidatos(config, ahora = new Date()) {
   for (let i = 0; i < activos.length; i += 100) {
     const filas = await Actividad.findAll({ where: {
       trabajo_social_id: activos.slice(i, i + 100).map(t => t.id),
-      [Op.or]: [{ estado: 'observado' }, { evidencia: null }, { evidencia: '' }],
+      [Op.or]: [{ estado: 'observado' }, { id: Foto.filtroActividad(false) }],
     } });
     for (const item of await plazosVigentes(filas)) {
       lista.push(...avisosActividad(item, responsables.get(item.trabajo_social_id), ahora, config));

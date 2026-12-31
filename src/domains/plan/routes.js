@@ -30,6 +30,7 @@ const uploadAnexo = multer({
 
 const institucion = require('./services/cambioInstitucion');
 const oficina = [authMiddleware, verificarRol('gestor-udh')];
+router.get('/instituciones', ...oficina, institucion.listar);
 router.get('/:trabajoId/institucion', ...oficina, institucion.consultar);
 router.get('/:trabajoId/institucion/:cambioId/plan/:version', ...oficina, institucion.descargar);
 const convenioCambio = multer({
@@ -86,4 +87,4 @@ router.get(
   getObservacionPlan
 );
 
-module.exports = router;      
+module.exports = router;

@@ -67,7 +67,7 @@ async function historialAnulaciones(req, res) {
       fecha: r.fecha, motivo: r.motivo, autorizacion: r.autorizacion,
       detalle: typeof r.detalle === 'string' ? JSON.parse(r.detalle) : r.detalle,
     }));
-    res.set('Cache-Control', 'no-store').json({ registros, paginas: Math.ceil(count / 10) });
+    res.set('Cache-Control', 'no-store').json({ registros, total: count, paginas: Math.ceil(count / 10) });
   } catch (err) {
     console.error('Error al consultar anulaciones:', err);
     res.status(500).json({ message: 'No se pudo consultar el historial de anulaciones.' });

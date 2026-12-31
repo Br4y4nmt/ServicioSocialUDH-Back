@@ -65,11 +65,11 @@ async function modificar(id, actor, accion, ejecutar) {
       where: { id: actividadId, trabajo_social_id: trabajo.id }, ...opciones,
     });
     if (!fila) throw fallo(409, 'El cronograma cambió. Actualiza la vista.');
-    if (accion === 'revisar' && (!fila.evidencia || fila.estado !== 'pendiente')) {
+    const [vigente] = await plazosVigentes([fila], transaction);
+    if (accion === 'revisar' && (!vigente.evidencias.length || fila.estado !== 'pendiente')) {
       throw fallo(409, 'Solo puedes revisar una evidencia enviada y pendiente de revisión.');
     }
-    const [vigente] = accion === 'entregar' ? await plazosVigentes([fila], transaction) : [];
-    const resultado = await ejecutar(fila, vigente);
+    const resultado = await ejecutar(fila, vigente, transaction);
     await fila.save({ transaction });
     if (accion === 'entregar') await trabajo.update({ ultimo_avance: new Date() }, { transaction });
     return resultado;

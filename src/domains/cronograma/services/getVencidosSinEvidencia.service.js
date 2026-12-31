@@ -1,3 +1,4 @@
+const Foto = require('../../../../models/EvidenciaActividad');
 const { admiteHabilitacion } = require('./habilitacionExcepcional.service');
 const { plazosVigentes } = require('./plazosVigentes');
 const { plazoActual } = require('../utils/plazos');
@@ -29,7 +30,7 @@ const getVencidosSinEvidencia = async (incluirCorrecciones = false) => {
   const ahora = new Date();
 
   const pendientes = [{
-    [Op.or]: [{ evidencia: null }, { evidencia: '' }],
+    id: Foto.filtroActividad(false),
     fecha_fin_primero: { [Op.ne]: null },
   }];
   if (incluirCorrecciones) pendientes.push({ estado: 'observado', fecha_limite_reenvio: { [Op.ne]: null } });
@@ -45,7 +46,6 @@ const getVencidosSinEvidencia = async (incluirCorrecciones = false) => {
         'fecha_fin_primero',
         'plazos_evidencia',
         'estado',
-        'evidencia',
         'correccion_habilitada',
         'fecha_observacion',
         'fecha_limite_reenvio',

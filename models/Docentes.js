@@ -33,7 +33,9 @@ Docentes.init({
     references: {
       model: 'usuario',
       key: 'id_usuario'
-    }
+    },
+    onDelete: 'NO ACTION',
+    onUpdate: 'CASCADE'
   },
   firma_digital: {
     type: DataTypes.STRING(255),

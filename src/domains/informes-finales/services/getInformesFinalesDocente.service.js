@@ -1,3 +1,4 @@
+const Observacion = require('../../../../models/ObservacionTrabajoSocial');
 const { Op } = require('sequelize');
 
 const TrabajoSocialSeleccionado = require(
@@ -54,6 +55,7 @@ const getInformesFinalesDocente = async (
           [Op.in]: [
             'pendiente',
             'aprobado',
+            'rechazado',
           ],
         },
         carta_termino_pdf: {
@@ -65,6 +67,7 @@ const getInformesFinalesDocente = async (
           model: Estudiantes,
           attributes: [
             'nombre_estudiante',
+            'codigo',
           ],
         },
         {
@@ -93,6 +96,23 @@ const getInformesFinalesDocente = async (
       ],
     });
 
+  const rechazados = informes.filter(informe => informe.estado_informe_final === 'rechazado');
+  if (!rechazados.length) return informes;
+
+  const observaciones = await Observacion.findAll({
+    where: { trabajo_id: rechazados.map(informe => informe.id), tipo: 'rechazo_informe' },
+    attributes: ['trabajo_id', 'observacion'],
+    order: [['createdAt', 'DESC'], ['id', 'DESC']],
+    raw: true,
+  });
+
+  const motivos = new Map();
+  for (const nota of observaciones) {
+    if (!motivos.has(nota.trabajo_id)) motivos.set(nota.trabajo_id, nota.observacion);
+  }
+  for (const informe of rechazados) {
+    informe.setDataValue('motivo_revision', motivos.get(informe.id) || null);
+  }
   return informes;
 };
 

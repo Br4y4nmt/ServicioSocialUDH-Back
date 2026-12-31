@@ -1,3 +1,4 @@
+const Foto = require('../../../models/EvidenciaActividad');
 const path = require('node:path');
 const auth = require('../../../middlewares/authMiddleware');
 const Actividad = require('../../../models/CronogramaActividad');
@@ -12,10 +13,10 @@ module.exports = function archivoEvidencia(req, res, next, partes) {
   }
   return auth(req, res, async () => {
     try {
-      const actividad = await Actividad.findOne({
-        where: { evidencia: nombre }, attributes: ['trabajo_social_id', 'evidencia'],
-      });
-      if (!actividad || actividad.evidencia !== nombre) return res.sendStatus(404);
+      const foto = await Foto.findOne({ where: { archivo: nombre } });
+      if (!foto || foto.archivo !== nombre) return res.sendStatus(404);
+      const actividad = await Actividad.findByPk(foto.actividad_id, { attributes: ['trabajo_social_id'] });
+      if (!actividad) return res.sendStatus(404);
       await consultarTrabajo(actividad.trabajo_social_id, req.user);
       return res.sendFile(nombre, {
         root: path.join(__dirname, '../../../uploads/evidencias'), cacheControl: false,

@@ -1,4 +1,5 @@
 const { incluirEstudiante, datosIntegrante } = require('../../integrantes/services/datosIntegrantes');
+const Foto = require('../../../../models/EvidenciaActividad');
 const { Op } = require('sequelize');
 const Observacion = require('../../../../models/ObservacionTrabajoSocial');
 const Docentes = require('../../../../models/Docentes');
@@ -46,7 +47,7 @@ const getTrabajosSociales = async ({
             association: 'cronograma', separate: true,
             attributes: ['id', 'trabajo_social_id', 'actividad', 'fecha_fin', 'estado', 'fecha_observacion'],
             where: {
-              evidencia: { [Op.ne]: '' },
+              id: Foto.filtroActividad(true),
               estado: { [Op.in]: ['pendiente', 'observado', 'aprobado'] },
             },
           },

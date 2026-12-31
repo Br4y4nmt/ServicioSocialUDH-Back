@@ -63,28 +63,20 @@ const { prepararImagen } = require('./utils/evidencia.util');
 //SUBIR EVIDENCIA AL CRONOGRAMA
 const uploadEvidencia = async (req, res) => {
     try {
-        if (req.file) await prepararImagen(req.file);
+        for (const archivo of req.files || []) await prepararImagen(archivo);
         const resultado =
             await uploadEvidenciaService({
                 actividadId:
                     req.params.actividad_id,
                 actor: req.user,
-                archivo:
-                    req.file
+                archivos: req.files
             });
 
         return res.status(200).json(
             resultado
         );
     } catch (error) {
-        if (
-            req.file &&
-            req.file.filename
-        ) {
-            await eliminarEvidencia(
-                req.file.filename
-            );
-        }
+        await Promise.all((req.files || []).map(f => eliminarEvidencia(f.filename)));
 
         console.error(
             'Error al subir evidencia:',

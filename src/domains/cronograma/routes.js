@@ -40,7 +40,11 @@ router.post(
   authMiddleware,
   verificarRol('alumno'),
   verificarPermisoEstudiante,
-  upload.single('evidencia'),
+  (req, res, next) => upload.array('evidencia', 3)(req, res, error => {
+    if (!error) return next();
+    if (error.code === 'LIMIT_UNEXPECTED_FILE') return res.status(400).json({ message: 'Puedes enviar hasta 3 fotos por actividad.' });
+    return next(error);
+  }),
   uploadEvidencia
 );
 

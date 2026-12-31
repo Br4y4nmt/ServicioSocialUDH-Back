@@ -78,10 +78,6 @@ CronogramaActividad.init(
     defaultValue: false
   },
 
-    evidencia: {
-      type: DataTypes.STRING,
-      allowNull: true
-    }
   },
   {
     sequelize,

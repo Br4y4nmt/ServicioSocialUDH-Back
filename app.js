@@ -159,6 +159,7 @@ app.get('/api/ping', (req, res) => {
 
 app.use('/api/auth', authDomain);
 app.use('/api/comunicados', require('./src/domains/correos/comunicados'));
+app.use('/api/onboarding', require('./src/domains/onboarding/routes'));
 app.use('/api/avisos', require('./src/domains/correos/internas'));
 app.use('/api/registros-excepcionales', require('./src/domains/registros-excepcionales/routes'));
 app.use('/api/facultades', facultadesDomain);

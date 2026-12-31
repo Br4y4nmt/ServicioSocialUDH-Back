@@ -8,7 +8,7 @@ const { entrega } = require('../utils/plazos');
 const tipo = 'modificacion_fechas';
 const detalle = fila => typeof fila.detalle === 'string' ? JSON.parse(fila.detalle) : fila.detalle;
 
-function bloqueo(trabajo, plan, fila) {
+function bloqueo(trabajo, plan, fila, tieneFotos = false) {
   if (trabajo.estado_plan_labor_social !== 'aceptado' || trabajo.conformidad_plan_social !== 'aceptado') {
     return 'El plan debe estar aprobado.';
   }
@@ -20,7 +20,7 @@ function bloqueo(trabajo, plan, fila) {
     return 'El expediente no tiene los datos o el convenio necesarios para actualizar el plan.';
   }
   if (!fila) return '';
-  if (fila.evidencia || fila.fecha_fin || fila.fecha_observacion || ['aprobado', 'observado'].includes(fila.estado)) {
+  if (tieneFotos || fila.fecha_fin || fila.fecha_observacion || ['aprobado', 'observado'].includes(fila.estado)) {
     return 'Esta actividad ya registra una entrega o revisión.';
   }
   const { limite } = entrega(fila);

@@ -3,7 +3,7 @@ const { correccion } = require('../utils/plazos');
 
 async function habilitarCorreccion(id, actor) {
   return modificar(id, actor, 'entregar', (actividad, vigente) => {
-    if (!actividad.evidencia || actividad.estado !== 'observado') {
+    if (!vigente.evidencias.length || actividad.estado !== 'observado') {
       throw fallo(409, 'La actividad no tiene una evidencia observada.');
     }
     const { inicio, limite } = correccion(vigente);

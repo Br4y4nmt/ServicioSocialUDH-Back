@@ -1,3 +1,4 @@
+const Foto = require('../../../../models/EvidenciaActividad');
 const { bloqueo, version, historial } = require('./historialFechas');
 const Borrador = require('../../../../models/BorradorPlan');
 const { verificarSupervisor } = require('../../plan/services/permisosPlan');
@@ -52,7 +53,7 @@ const getFechasFinPrimero = async ({
         'actividad', 'justificacion', 'resultados',
         'horas',
         'fecha',
-        'fecha_fin_primero', 'plazos_evidencia', 'evidencia', 'fecha_fin', 'estado', 'fecha_observacion',
+        'fecha_fin_primero', 'plazos_evidencia', 'fecha_fin', 'estado', 'fecha_observacion',
       ],
       order: [['fecha', 'ASC'], ['id', 'ASC']],
     });
@@ -64,6 +65,7 @@ const getFechasFinPrimero = async ({
     );
   }
 
+  const fotos = await Foto.porActividad(cronogramas);
   const envio = await Borrador.findByPk(trabajo.id, { attributes: ['campos', 'archivo_convenio', 'version'] });
   return {
     message: 'Fechas obtenidas correctamente',
@@ -74,7 +76,7 @@ const getFechasFinPrimero = async ({
     }),
     cronogramas: cronogramas.map(item => ({
       id: item.id, actividad: item.actividad, justificacion: item.justificacion, resultados: item.resultados, fecha: item.fecha, fecha_fin_primero: item.fecha_fin_primero,
-      horas: item.horas, periodoEstimado: envio?.campos?.periodoEstimado, bloqueo: bloqueo(trabajo, envio, item),
+      horas: item.horas, periodoEstimado: envio?.campos?.periodoEstimado, bloqueo: bloqueo(trabajo, envio, item, fotos.has(item.id)),
     })),
   };
 };

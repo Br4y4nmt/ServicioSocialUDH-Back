@@ -23,7 +23,7 @@ const faltantes = documentos.map(([tipo, campo, estado, archivo, tabla]) =>
   ))`).join(' OR ');
 
 const clases = documentos.map(([tipo]) => `SELECT '${tipo}' AS tipo`).join(' UNION ALL ');
-const entrega = `CASE WHEN NULLIF(TRIM(a.evidencia), '') IS NULL THEN 'entrega'
+const entrega = `CASE WHEN NOT EXISTS (SELECT 1 FROM evidencias_actividades foto WHERE foto.actividad_id = a.id) THEN 'entrega'
   WHEN a.estado = 'observado' THEN 'correccion' ELSE 'revision' END`;
 
 async function conPlazos(filas) {

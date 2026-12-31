@@ -16,7 +16,7 @@ const fuentes = [
   ['cartas_aceptacion', 'trabajo_id', { nombre_archivo_pdf: 'uploads/cartas_aceptacion' }],
   ['cartas_termino', 'trabajo_id', { nombre_archivo_pdf: 'uploads/cartas_termino_integrantes' }],
   ['certificados_final_miembros', 'trabajo_id', { nombre_archivo_pdf: 'uploads/certificados_finales_miembros' }],
-  ['cronograma_actividades', 'id', { evidencia: 'uploads/evidencias' }],
+  ['evidencias_actividades', 'id', { archivo: 'uploads/evidencias' }],
   ['docentes', 'id_docente', { firma_digital: 'uploads/firmas' }],
   ['documentos_oficiales', 'id_documento', { nombre_archivo: 'uploads/documentos', ruta_archivo: 'uploads/documentos' }],
   ['borradores_plan', 'trabajo_social_id', { archivo_convenio: 'privado/borradores_plan' }],

@@ -32,7 +32,7 @@ Usuario.init({
     type: DataTypes.INTEGER,
     allowNull: false,
     references: {
-      model: 'Roles',
+      model: 'roles',
       key: 'id_rol',
     },
   },

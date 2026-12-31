@@ -1,3 +1,4 @@
+const Foto = require('../../../../models/EvidenciaActividad');
 const Habilitacion = require('../../../../models/HabilitacionEvidencia');
 const { entrega, correccion } = require('../utils/plazos');
 
@@ -55,6 +56,12 @@ async function plazosVigentes(filas, transaction, registros) {
     if (!grupos.has(id)) grupos.set(id, []);
     grupos.get(id).push(registro);
   }
-  return filas.map(f => aplicar(f, grupos.get(f.id) || []));
+  const fotos = await Foto.porActividad(filas, transaction);
+  return filas.map(f => ({
+    ...aplicar(f, grupos.get(f.id) || []),
+    // Alias de lectura para clientes que aún muestran una sola fotografía.
+    evidencia: fotos.get(f.id)?.[0] ?? null,
+    evidencias: fotos.get(f.id) || [],
+  }));
 }
 module.exports = { historial, plazosVigentes };

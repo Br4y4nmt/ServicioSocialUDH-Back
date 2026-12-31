@@ -19,7 +19,7 @@ module.exports = async function historialRetiros(req, res) {
         nombre: detalle.nombre, responsable: detalle.responsable, modalidad: detalle.modalidad_final,
       };
     });
-    res.set('Cache-Control', 'no-store').json({ retiros, paginas: Math.ceil(count / 10) });
+    res.set('Cache-Control', 'no-store').json({ retiros, total: count, paginas: Math.ceil(count / 10) });
   } catch (error) {
     console.error('Error al consultar retiros:', error);
     res.status(500).json({ message: 'No se pudo consultar el historial de retiros.' });

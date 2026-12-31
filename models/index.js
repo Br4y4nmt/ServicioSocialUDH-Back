@@ -4,6 +4,7 @@ const ProgramasAcademicos = require('./ProgramasAcademicos');
 const Docentes = require('./Docentes');
 const LaboresSociales = require('./LaboresSociales');
 const Usuario = require('./Usuario');
+const UsuarioOnboarding = require('./UsuarioOnboarding');
 const Roles = require('./Roles');
 const CertificadoFinalMiembro = require('./CertificadoFinalMiembro');
 const TrabajoSocialSeleccionado = require('./TrabajoSocialSeleccionado');
@@ -14,6 +15,7 @@ const CartaAceptacion = require('./CartaAceptacion');
 const Estudiantes = require('./Estudiantes');
 const BorradorPlan = require('./BorradorPlan');
 const CronogramaActividad = require('./CronogramaActividad');
+const EvidenciaActividad = require('./EvidenciaActividad');
 const AutorizacionDosMeses = require('./AutorizacionDosMeses');
 const AutorizacionDosMesesDetalle = require('./AutorizacionDosMesesDetalle');
 const HabilitacionEvidencia = require('./HabilitacionEvidencia');
@@ -102,6 +104,8 @@ BorradorPlan.belongsTo(TrabajoSocialSeleccionado, {
 });
 
 TrabajoSocialSeleccionado.hasMany(CronogramaActividad, { foreignKey: 'trabajo_social_id', as: 'cronograma' });
+CronogramaActividad.hasMany(EvidenciaActividad, { foreignKey: 'actividad_id', as: 'fotos', onDelete: 'CASCADE' });
+EvidenciaActividad.belongsTo(CronogramaActividad, { foreignKey: 'actividad_id', as: 'actividad', onDelete: 'CASCADE' });
 CronogramaActividad.belongsTo(TrabajoSocialSeleccionado, { foreignKey: 'trabajo_social_id', as: 'trabajoSocial' });
 Facultades.hasMany(ProgramasAcademicos, { foreignKey: 'id_facultad' });
 ProgramasAcademicos.belongsTo(Facultades, { foreignKey: 'id_facultad' });
@@ -205,7 +209,11 @@ AutorizacionDosMesesDetalle.belongsTo(Estudiantes, {
   as: 'estudiante', foreignKey: 'estudiante_id', onDelete: 'RESTRICT', onUpdate: 'RESTRICT'
 });
 
+Usuario.hasMany(UsuarioOnboarding, { foreignKey: 'usuario_id', as: 'guias' });
+UsuarioOnboarding.belongsTo(Usuario, { foreignKey: 'usuario_id', as: 'usuario' });
+
 module.exports = {
+  UsuarioOnboarding,
   AutorizacionDosMeses,
   AutorizacionDosMesesDetalle,
   LaborPrograma,
@@ -218,6 +226,7 @@ module.exports = {
   TrabajoSocialSeleccionado,
   BorradorPlan,
   CronogramaActividad,
+  EvidenciaActividad,
   HabilitacionEvidencia,
   Facultades,
   IntegranteGrupo,

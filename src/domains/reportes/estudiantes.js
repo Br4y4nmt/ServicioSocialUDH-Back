@@ -18,7 +18,8 @@ const expedientes = `(
         DATE(DATE_SUB(COALESCE(tr.updatedAt, tr.createdAt), INTERVAL 5 HOUR)),
         COALESCE(DATE(DATE_SUB(b.updatedAt, INTERVAL 5 HOUR)), '1000-01-01'),
         COALESCE((SELECT MAX(c.fecha_fin) FROM cronograma_actividades c
-          WHERE c.trabajo_social_id = tr.id AND c.evidencia IS NOT NULL), '1000-01-01')
+          WHERE c.trabajo_social_id = tr.id AND EXISTS (
+            SELECT 1 FROM evidencias_actividades foto WHERE foto.actividad_id = c.id)), '1000-01-01')
       )
     ) AS dia_avance
     FROM trabajo_social_seleccionado tr

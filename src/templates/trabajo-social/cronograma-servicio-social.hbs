@@ -4,112 +4,51 @@
   <meta charset="UTF-8">
   <title>Cronograma de Actividades</title>
   <style>
-    @page {
-      size: A4 landscape;
-      margin: 20mm;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html,
-    body {
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: "Times New Roman", Times, serif;
-      font-size: 11pt;
-      color: #000;
-    }
-
-    h1 {
-      margin: 0 0 24px;
-      text-align: center;
-      font-size: 18pt;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      table-layout: fixed;
-    }
-
-    th,
-    td {
-      border: 1px solid #b8b8b8;
-      padding: 8px;
-      vertical-align: middle;
-      word-break: break-word;
-    }
-
-    th {
-      background: #2980b9;
-      color: #fff;
-      font-size: 11pt;
-      font-weight: bold;
-      text-align: center;
-    }
-
-    tbody tr:nth-child(even) {
-      background: #f0f0f0;
-    }
-
-    td {
-      text-align: left;
-      line-height: 1.35;
-    }
-
-    .col-actividad {
-      width: 23%;
-    }
-
-    .col-justificacion {
-      width: 23%;
-    }
-
-    .col-fecha {
-      width: 12%;
-      text-align: center;
-    }
-
-    .col-resultados {
-      width: 30%;
-    }
-
-    tr {
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #192330; font: 12pt/1.45 "Times New Roman", "Liberation Serif", serif; overflow-wrap: anywhere; }
+    @page { size: A4 landscape; margin: 22mm 25mm 22mm 30mm; }
+    h1 { font-size: 14pt; margin: 0 0 5mm; color: #102e50; break-after: avoid; }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 10.5pt; line-height: 1.32; }
+    td, th { border: .5pt solid #adbcc8; padding: 2.5mm; vertical-align: top; }
+    th { background: #163754; color: white; }
+    tr { break-inside: avoid; }
+    tbody tr:nth-child(even) { background: #f4f7fa; }
+    .col-fecha { width: 12%; text-align: center; }
+    .col-actividad { width: 22%; }
+    .col-justificacion { width: 26%; }
+    .col-horas { width: 8%; text-align: center; }
+    p { font-size: 11pt; color: #102e50; break-before: avoid; }
+    tbody tr:last-child { break-after: avoid; }
   </style>
 </head>
 <body>
-  <h1>CRONOGRAMA DE ACTIVIDADES</h1>
+  <h1>8. CRONOGRAMA DE ACTIVIDADES</h1>
 
   <table>
     <thead>
       <tr>
         <th class="col-actividad">Actividad</th>
         <th class="col-justificacion">Justificación</th>
-        <th class="col-fecha">Fecha Estimada</th>
-        <th class="col-fecha">Fecha Fin</th>
-        <th class="col-resultados">Resultados Esperados</th>
+        <th class="col-fecha">Inicio</th>
+        <th class="col-fecha">Fin</th>
+        <th class="col-horas">Horas</th>
+        <th class="col-resultados">Resultados esperados</th>
       </tr>
     </thead>
     <tbody>
       {{#each actividades}}
         <tr>
-          <td>{{actividad}}{{#if horas}}<br><strong>{{horas}} h</strong>{{/if}}</td>
+          <td>{{actividad}}</td>
           <td>{{justificacion}}</td>
           <td class="col-fecha">{{fecha}}</td>
           <td class="col-fecha">{{fechaFin}}</td>
+          <td class="col-horas">{{horas}}</td>
           <td>{{resultados}}</td>
         </tr>
       {{/each}}
     </tbody>
   </table>
   {{#if totalHoras}}<p><strong>Total de horas programadas: {{totalHoras}} h</strong></p>{{/if}}
+  {{#if convenio}}<p><strong>Anexo</strong> · Convenio de cooperación institucional adjunto.</p>{{/if}}
 </body>
 </html>

@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises');
 const { isDeepStrictEqual } = require('node:util');
 const Trabajo = require('../../../../models/TrabajoSocialSeleccionado');
+const Foto = require('../../../../models/EvidenciaActividad');
 const Cronograma = require('../../../../models/CronogramaActividad');
 const Borrador = require('../../../../models/BorradorPlan');
 const Procedimiento = require('../../../../models/ProcedimientoSSU');
@@ -45,6 +46,7 @@ async function preparar(id, body, transaction) {
     cambios.set(item.id, item);
   }
 
+  const fotos = await Foto.porActividad(filas, transaction);
   const anteriores = [];
   const nuevas = [];
   const actividades = filas.map(fila => {
@@ -56,7 +58,7 @@ async function preparar(id, body, transaction) {
     if (!cambio) return actual;
     cambios.delete(fila.id);
     if (actual.fecha === cambio.fecha && actual.fechaFin === cambio.fechaFin) return actual;
-    const razon = bloqueo(trabajo, plan, fila);
+    const razon = bloqueo(trabajo, plan, fila, fotos.has(fila.id));
     if (razon) throw fallo(409, razon);
     const nuevoPlazo = entrega({ fecha: cambio.fecha, fecha_fin_primero: cambio.fechaFin, plazos_evidencia: fila.plazos_evidencia });
     if (nuevoPlazo.limite < new Date()) throw fallo(409, 'La nueva fecha dejaría la evidencia vencida.');

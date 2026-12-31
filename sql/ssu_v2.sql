@@ -354,7 +354,8 @@ CREATE TABLE IF NOT EXISTS adjuntos_comunicados_ssu (
 CREATE TABLE IF NOT EXISTS lecturas_comunicados_ssu (
   comunicado_id INT UNSIGNED NOT NULL,
   usuario_id INT NOT NULL,
-  leido_en DATETIME NOT NULL,
+  leido_en DATETIME NULL,
+  visualizado_en DATETIME NULL,
   PRIMARY KEY (comunicado_id, usuario_id),
   KEY ix_lecturas_usuario (usuario_id),
   FOREIGN KEY (comunicado_id) REFERENCES comunicados_ssu(id) ON DELETE CASCADE,
@@ -965,7 +966,127 @@ EXECUTE ssu_v2;
 DEALLOCATE PREPARE ssu_v2;
 DROP TEMPORARY TABLE ssu_am_conflictos, ssu_am_personas, ssu_am_origen;
 
+-- Limpieza de relaciones V2. Ejecutar con las escrituras detenidas.
+-- Solo se consideran claves simples dentro de la base seleccionada.
+SET @ssu_gc = @@SESSION.group_concat_max_len;
+SET SESSION group_concat_max_len = 1048576;
+
+SELECT GROUP_CONCAT(CONCAT('DROP FOREIGN KEY `', REPLACE(nombre, '`', '``'), '`')
+                    ORDER BY nombre SEPARATOR ', ') INTO @ssu_bajas
+FROM (
+  SELECT k.CONSTRAINT_NAME AS nombre,
+         ROW_NUMBER() OVER (ORDER BY LENGTH(k.CONSTRAINT_NAME), k.CONSTRAINT_NAME) AS posicion
+  FROM information_schema.KEY_COLUMN_USAGE k
+  JOIN information_schema.REFERENTIAL_CONSTRAINTS r
+    ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.TABLE_NAME=k.TABLE_NAME
+    AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME
+  WHERE k.TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME='usuario' AND k.COLUMN_NAME='rol_id'
+    AND k.REFERENCED_TABLE_SCHEMA=DATABASE() AND k.REFERENCED_TABLE_NAME='roles'
+    AND k.REFERENCED_COLUMN_NAME='id_rol'
+    AND r.DELETE_RULE='CASCADE' AND r.UPDATE_RULE='CASCADE'
+    AND NOT EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE x
+      WHERE x.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND x.TABLE_NAME=k.TABLE_NAME
+        AND x.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND x.ORDINAL_POSITION>1)
+) claves WHERE posicion>1;
+SET SESSION group_concat_max_len = @ssu_gc;
+SET @ssu_ddl = IFNULL(CONCAT('ALTER TABLE usuario ', @ssu_bajas), 'SELECT 1');
+PREPARE ssu_limpieza FROM @ssu_ddl;
+EXECUTE ssu_limpieza;
+DEALLOCATE PREPARE ssu_limpieza;
+
+-- Docentes: solo resolver el par conocido. Conservar ON DELETE NO ACTION
+-- y ON UPDATE CASCADE para exigir la baja explicita del perfil.
+SELECT IF(COUNT(*)=2 AND SUM(r.DELETE_RULE='NO ACTION' AND r.UPDATE_RULE='CASCADE')=1,
+  MAX(IF(r.DELETE_RULE='CASCADE' AND r.UPDATE_RULE='NO ACTION', k.CONSTRAINT_NAME, NULL)), NULL)
+INTO @ssu_fk_docente
+FROM information_schema.KEY_COLUMN_USAGE k
+JOIN information_schema.REFERENTIAL_CONSTRAINTS r
+  ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.TABLE_NAME=k.TABLE_NAME
+  AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME
+WHERE k.TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME='docentes' AND k.COLUMN_NAME='id_usuario'
+  AND k.REFERENCED_TABLE_SCHEMA=DATABASE() AND k.REFERENCED_TABLE_NAME='usuario'
+  AND k.REFERENCED_COLUMN_NAME='id_usuario'
+  AND NOT EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE x
+    WHERE x.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND x.TABLE_NAME=k.TABLE_NAME
+      AND x.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND x.ORDINAL_POSITION>1);
+SET @ssu_ddl = IFNULL(CONCAT('ALTER TABLE docentes DROP FOREIGN KEY `',
+  REPLACE(@ssu_fk_docente, '`', '``'), '`'), 'SELECT 1');
+PREPARE ssu_limpieza FROM @ssu_ddl;
+EXECUTE ssu_limpieza;
+DEALLOCATE PREPARE ssu_limpieza;
+
+-- No reasignar estados historicos desconocidos ni recortar otros valores.
+SET @ssu_ddl = IF(EXISTS (SELECT 1 FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='estudiantes' AND COLUMN_NAME='estado'
+    AND BINARY COLUMN_TYPE='enum(''ATENDIDO'',''NO_ATENDIDO'')' AND IS_NULLABLE='YES')
+  AND NOT EXISTS (SELECT 1 FROM estudiantes WHERE estado IS NULL OR estado=''),
+  'ALTER TABLE estudiantes MODIFY estado ENUM(''ATENDIDO'',''NO_ATENDIDO'') NOT NULL DEFAULT ''NO_ATENDIDO''',
+  'SELECT 1');
+PREPARE ssu_limpieza FROM @ssu_ddl;
+EXECUTE ssu_limpieza;
+DEALLOCATE PREPARE ssu_limpieza;
+SELECT IF(EXISTS (SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+  AND TABLE_NAME='estudiantes' AND COLUMN_NAME='estado' AND IS_NULLABLE='NO'
+  AND COLUMN_DEFAULT='NO_ATENDIDO' AND BINARY COLUMN_TYPE='enum(''ATENDIDO'',''NO_ATENDIDO'')'),
+  'OK', 'REVISAR estados nulos o definicion de estudiantes.estado') AS estado_estudiantes;
+-- No borrar notificacion en produccion sin revisar sus datos y dependencias.
+-- Fin limpieza de relaciones V2.
+
+-- Progreso de las guías por usuario y versión. Los pasos comienzan en 1.
+CREATE TABLE IF NOT EXISTS usuario_onboarding (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  usuario_id INT NOT NULL,
+  guia VARCHAR(100) NOT NULL,
+  version SMALLINT UNSIGNED NOT NULL,
+  paso_actual SMALLINT UNSIGNED NOT NULL,
+  estado ENUM('en_progreso','completado','omitido') NOT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_onboarding_usuario_guia_version (usuario_id, guia, version),
+  CONSTRAINT fk_onboarding_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id_usuario)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT ck_onboarding_progreso CHECK (version > 0 AND paso_actual > 0 AND revision > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Progreso de las guías por usuario y versión. Los pasos comienzan en 1.
+CREATE TABLE IF NOT EXISTS usuario_onboarding (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  usuario_id INT NOT NULL,
+  guia VARCHAR(100) NOT NULL,
+  version SMALLINT UNSIGNED NOT NULL,
+  paso_actual SMALLINT UNSIGNED NOT NULL,
+  estado ENUM('en_progreso','completado','omitido') NOT NULL,
+  revision INT UNSIGNED NOT NULL DEFAULT 1,
+  fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_onboarding_usuario_guia_version (usuario_id, guia, version),
+  CONSTRAINT fk_onboarding_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id_usuario)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT ck_onboarding_progreso CHECK (version > 0 AND paso_actual > 0 AND revision > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- Verificación final. Cada objeto debe figurar como OK.
+SELECT 'usuario_onboarding' AS objeto, IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+   AND TABLE_NAME='usuario_onboarding' AND COLUMN_NAME IN
+   ('id','usuario_id','guia','version','paso_actual','estado','revision','fecha'))=8
+  AND EXISTS (SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+    AND TABLE_NAME='usuario_onboarding' AND INDEX_NAME='uq_onboarding_usuario_guia_version' AND NON_UNIQUE=0)
+  AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE()
+    AND TABLE_NAME='usuario_onboarding' AND COLUMN_NAME='usuario_id' AND REFERENCED_TABLE_NAME='usuario'
+    AND REFERENCED_COLUMN_NAME='id_usuario'), 'OK', 'FALTA') AS estado
+UNION ALL
+SELECT 'usuario_onboarding' AS objeto, IF(
+  (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()
+   AND TABLE_NAME='usuario_onboarding' AND COLUMN_NAME IN
+   ('id','usuario_id','guia','version','paso_actual','estado','revision','fecha'))=8
+  AND EXISTS (SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE()
+    AND TABLE_NAME='usuario_onboarding' AND INDEX_NAME='uq_onboarding_usuario_guia_version' AND NON_UNIQUE=0)
+  AND EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE()
+    AND TABLE_NAME='usuario_onboarding' AND COLUMN_NAME='usuario_id' AND REFERENCED_TABLE_NAME='usuario'
+    AND REFERENCED_COLUMN_NAME='id_usuario'), 'OK', 'FALTA') AS estado
+UNION ALL
 SELECT 'evaluaciones de dos meses' AS objeto, IF(@am_ok AND NOT EXISTS (
  SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='autorizaciones_dos_meses'
  AND COLUMN_NAME IN ('evaluados','usuario_id','cursos_culminados','solo_ssu_pendiente'))
@@ -1123,3 +1244,85 @@ SELECT 'comunicados_ssu.clave_publicacion' AS objeto, IF(EXISTS (SELECT 1 FROM i
 UNION ALL
 SELECT 'comunicados_ssu.uq_comunicados_publicacion' AS objeto, IF(EXISTS (SELECT 1 FROM information_schema.STATISTICS
           WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comunicados_ssu' AND INDEX_NAME = 'uq_comunicados_publicacion'), 'OK', 'FALTA') AS estado;
+
+
+-- INICIO MIGRACION FOTOS SSU | MySQL 8.0.16+
+-- Respaldar BD y uploads/evidencias. Detener las escrituras hasta terminar ambas fases.
+-- Si el resto de V2 ya está aplicado, ejecutar solo desde esta marca.
+-- FASE 1: copiar y verificar. Ejecutar con parada ante errores.
+CREATE TABLE IF NOT EXISTS evidencias_actividades (
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  actividad_id INT NOT NULL,
+  posicion TINYINT UNSIGNED NOT NULL,
+  archivo VARCHAR(255) NOT NULL UNIQUE,
+  UNIQUE KEY uq_foto_actividad (actividad_id, posicion),
+  CONSTRAINT chk_foto_ssu_1_3 CHECK (posicion IN (1, 2, 3)),
+  CONSTRAINT fk_foto_actividad FOREIGN KEY (actividad_id) REFERENCES cronograma_actividades(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Compatibilidad con el esquema intermedio que solo admitía las posiciones 2 y 3.
+SET @ssu_ddl = IF(EXISTS (
+  SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'evidencias_actividades'
+    AND CONSTRAINT_NAME = 'chk_posicion_foto' AND CONSTRAINT_TYPE = 'CHECK'
+), 'ALTER TABLE evidencias_actividades DROP CHECK chk_posicion_foto, ADD CONSTRAINT chk_foto_ssu_1_3 CHECK (posicion IN (1,2,3))', 'SELECT 1');
+PREPARE ssu_fotos FROM @ssu_ddl;
+EXECUTE ssu_fotos;
+DEALLOCATE PREPARE ssu_fotos;
+
+DROP PROCEDURE IF EXISTS ssu_migrar_fotos_v2;
+DELIMITER $$
+CREATE PROCEDURE ssu_migrar_fotos_v2(IN retirar BOOLEAN)
+migracion: BEGIN
+  DECLARE originales BIGINT DEFAULT 0;
+  DECLARE verificadas BIGINT DEFAULT 0;
+  DECLARE sin_primera BIGINT DEFAULT 0;
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cronograma_actividades' AND COLUMN_NAME = 'evidencia') THEN
+    SELECT 'Columna antigua ausente' AS estado;
+    LEAVE migracion;
+  END IF;
+
+  START TRANSACTION;
+  SELECT COUNT(*) INTO originales FROM cronograma_actividades
+    WHERE NULLIF(TRIM(evidencia), '') IS NOT NULL;
+  IF NOT retirar THEN
+    -- No sobrescribir nombres en conflicto ni ignorar errores de unicidad.
+    INSERT INTO evidencias_actividades (actividad_id, posicion, archivo)
+    SELECT c.id, 1, c.evidencia FROM cronograma_actividades c
+    WHERE NULLIF(TRIM(c.evidencia), '') IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM evidencias_actividades f
+        WHERE f.actividad_id = c.id AND f.posicion = 1);
+  END IF;
+
+  SELECT COUNT(*) INTO verificadas FROM cronograma_actividades c
+    JOIN evidencias_actividades f ON f.actividad_id = c.id AND f.posicion = 1
+    WHERE NULLIF(TRIM(c.evidencia), '') IS NOT NULL
+      AND CAST(f.archivo AS BINARY) = CAST(c.evidencia AS BINARY);
+  SELECT COUNT(*) INTO sin_primera FROM (
+    SELECT actividad_id FROM evidencias_actividades GROUP BY actividad_id
+    HAVING MIN(posicion) <> 1 OR MAX(posicion) <> COUNT(*) OR COUNT(*) > 3
+  ) inconsistentes;
+  IF originales <> verificadas OR sin_primera <> 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Fotos inconsistentes. Se conserva la columna evidencia. Revisar posiciones y nombres.';
+  END IF;
+  COMMIT;
+  SELECT originales, verificadas, sin_primera AS grupos_inconsistentes, 'OK' AS estado;
+  IF retirar THEN
+    ALTER TABLE cronograma_actividades DROP COLUMN evidencia;
+  END IF;
+END$$
+DELIMITER ;
+CALL ssu_migrar_fotos_v2(FALSE);
+-- FIN FASE 1
+
+-- FASE 2 MANUAL: solo con estado OK, respaldo verificado y servidor aún detenido.
+-- Descomentar estas dos instrucciones y ejecutarlas antes de arrancar el backend nuevo.
+-- CALL ssu_migrar_fotos_v2(TRUE);
+-- DROP PROCEDURE ssu_migrar_fotos_v2;
+-- FIN MIGRACION FOTOS SSU

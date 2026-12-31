@@ -49,7 +49,7 @@ function responderError(res, err) {
   return res.status(500).json({ message: 'No se pudo procesar el cambio de institución.' });
 }
 
-function estado({ trabajo, campos, registros, plan }) {
+function estado({ trabajo, campos, registros = [], plan }) {
   let bloqueo = '';
   if (!trabajo.archivo_plan_social || trabajo.conformidad_plan_social !== 'aceptado') {
     bloqueo = 'El cambio excepcional está previsto para planes aprobados. En un borrador, el responsable puede editar la institución.';
@@ -59,6 +59,10 @@ function estado({ trabajo, campos, registros, plan }) {
   if (!bloqueo && (!plan || Object.keys(require('./reglasPlan').campos).some(k => !normalizar(campos[k])))) {
     bloqueo = 'El plan histórico no contiene todos los datos del formulario. Se conserva el PDF original para evitar generar una versión incompleta.';
   }
+  if (!bloqueo) {
+    const actividades = typeof plan.actividades === 'string' ? JSON.parse(plan.actividades) : plan.actividades;
+    if (!Array.isArray(actividades) || !actividades.length) bloqueo = 'El plan no tiene un cronograma recuperable.';
+  }
   return {
     actual: normalizar(campos.nombreInstitucion), responsable: normalizar(campos.nombreResponsable),
     archivo: trabajo.archivo_plan_social,
@@ -66,6 +70,33 @@ function estado({ trabajo, campos, registros, plan }) {
     version: [trabajo.archivo_plan_social, plan?.version, registros[0]?.id].join(':'),
     bloqueo,
   };
+}
+
+async function listar(req, res) {
+  try {
+    const ids = String(req.query.ids || '').split(',');
+    if (ids.length > 30 || ids.some(id => !/^[1-9]\d*$/.test(id))) {
+      throw error(400, 'Selecciona entre 1 y 30 trabajos válidos.');
+    }
+    const trabajos = await Trabajo.findAll({
+      where: { id: ids, estado_plan_labor_social: 'aceptado', anulado_en: null },
+      attributes: ['id', 'archivo_plan_social', 'conformidad_plan_social', 'solicitud_termino',
+        'estado_informe_final', 'certificado_final'],
+    });
+    const planes = await Borrador.findAll({
+      where: { trabajo_social_id: trabajos.map(t => t.id) },
+      attributes: ['trabajo_social_id', 'campos', 'actividades'],
+    });
+    const porTrabajo = new Map(planes.map(p => [p.trabajo_social_id, p]));
+    res.set('Cache-Control', 'no-store').json(trabajos.map(trabajo => {
+      const plan = porTrabajo.get(trabajo.id);
+      const campos = typeof plan?.campos === 'string' ? JSON.parse(plan.campos) : plan?.campos || {};
+      const { actual, bloqueo } = estado({ trabajo, plan, campos });
+      return { id: trabajo.id, actual, bloqueo };
+    }));
+  } catch (err) {
+    responderError(res, err);
+  }
 }
 
 async function consultar(req, res) {
@@ -186,4 +217,4 @@ async function descargar(req, res) {
   }
 }
 
-module.exports = { consultar, registrar, descargar };
+module.exports = { listar, consultar, registrar, descargar };

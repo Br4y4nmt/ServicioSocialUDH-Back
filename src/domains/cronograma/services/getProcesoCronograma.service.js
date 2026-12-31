@@ -90,7 +90,6 @@ const getProcesoCronograma = async (
                 'fecha_observacion',
                 'fecha_limite_reenvio',
                 'correccion_habilitada',
-                'evidencia',
                 'createdAt',
                 'updatedAt'
             ],
@@ -163,6 +162,7 @@ const getProcesoCronograma = async (
                     item.resultados,
                 observacion:
                     item.observacion,
+                evidencias: item.evidencias,
                 evidencia:
                     item.evidencia,
                 estado:
